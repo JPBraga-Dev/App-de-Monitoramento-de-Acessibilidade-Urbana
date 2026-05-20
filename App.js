@@ -6,14 +6,18 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import TelaLogin from './telas/TelaLogin';
-import TelaCriarConta from './telas/TelaCriarConta';
-import TelaRecuperarSenha from './telas/TelaRecuperarSenha';
-import TelaInicial from './telas/TelaInicial';
-import TelaHome from './telas/TelaHome';
-import TelaPlaceholder from './telas/TelaPlaceholder';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { cores } from './styles';
+import TelaLogin from './src/screens/TelaLogin';
+import TelaCriarConta from './src/screens/TelaCriarConta';
+import TelaRecuperarSenha from './src/screens/TelaRecuperarSenha';
+import TelaInicial from './src/screens/TelaInicial';
+import TelaHome from './src/screens/TelaHome';
+import TelaBuscarLocais from './src/screens/TelaBuscarLocais';
+import TelaAvaliar from './src/screens/TelaAvaliar';
+import TelaCadastroLocal from './src/screens/TelaCadastroLocal';
+import TelaRanking from './src/screens/TelaRanking';
+import TelaEstatisticasRegiao from './src/screens/TelaEstatisticasRegiao';
+import { AuthProvider, useAuth } from './src/contexts/AuthContext';
+import { cores } from './src/theme/styles';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -49,8 +53,7 @@ function TabsApp() {
       />
       <Tab.Screen
         name="Avaliar"
-        component={TelaPlaceholder}
-        initialParams={{ titulo: 'Avaliar', icone: 'star-outline' }}
+        component={TelaAvaliar}
         options={{
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="star-outline" size={size} color={color} />
@@ -59,8 +62,7 @@ function TabsApp() {
       />
       <Tab.Screen
         name="Ranking"
-        component={TelaPlaceholder}
-        initialParams={{ titulo: 'Ranking', icone: 'trophy-outline' }}
+        component={TelaRanking}
         options={{
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="trophy-outline" size={size} color={color} />
@@ -68,12 +70,12 @@ function TabsApp() {
         }}
       />
       <Tab.Screen
-        name="Perfil"
-        component={TelaPlaceholder}
-        initialParams={{ titulo: 'Perfil', icone: 'account-outline' }}
+        name="Estatisticas"
+        component={TelaEstatisticasRegiao}
         options={{
+          tabBarLabel: 'Estatisticas',
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="account-outline" size={size} color={color} />
+            <MaterialCommunityIcons name="chart-bar" size={size} color={color} />
           ),
         }}
       />
@@ -95,7 +97,11 @@ function Rotas() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {session ? (
-        <Stack.Screen name="App" component={TabsApp} />
+        <>
+          <Stack.Screen name="App" component={TabsApp} />
+          <Stack.Screen name="Buscar" component={TelaBuscarLocais} />
+          <Stack.Screen name="CadastroLocal" component={TelaCadastroLocal} />
+        </>
       ) : (
         <>
           <Stack.Screen name="Login" component={TelaLogin} />
