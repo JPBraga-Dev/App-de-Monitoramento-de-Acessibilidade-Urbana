@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 node_modules/
 .expo/
 dist/
@@ -15,5 +13,3 @@ web-build/
 .DS_Store
 .env
 .env.local
->>>>>>> a3ac064d80ee28cfdd71c366eeb3a2212b795098
-node_modules

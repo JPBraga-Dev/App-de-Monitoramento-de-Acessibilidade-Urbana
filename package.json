@@ -1,41 +1,4 @@
 {
-<<<<<<< HEAD
-  "name": "acessibilidadeurbana",
-  "version": "1.0.0",
-  "description": "",
-  "main": "App.js",
-  "directories": {
-    "lib": "lib"
-  },
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/JPBraga-Dev/AcessibilidadeUrbana.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/JPBraga-Dev/AcessibilidadeUrbana/issues"
-  },
-  "homepage": "https://github.com/JPBraga-Dev/AcessibilidadeUrbana#readme",
-  "dependencies": {
-    "@expo/metro-runtime": "~55.0.10",
-    "@react-navigation/native": "^7.2.2",
-    "@react-navigation/native-stack": "^7.14.12",
-    "@react-navigation/stack": "^7.8.11",
-    "expo": "^55.0.19",
-    "react-native": "0.83.6",
-    "react-native-gesture-handler": "~2.30.0",
-    "react-native-reanimated": "4.2.1",
-    "react-native-safe-area-context": "~5.6.2",
-    "react-native-screens": "~4.23.0",
-    "react-native-web": "^0.21.0"
-  }
-=======
   "name": "acessibilidade-urbana",
   "version": "1.0.0",
   "main": "index.js",
@@ -69,5 +32,4 @@
     "@babel/core": "^7.24.0"
   },
   "private": true
->>>>>>> a3ac064d80ee28cfdd71c366eeb3a2212b795098
 }

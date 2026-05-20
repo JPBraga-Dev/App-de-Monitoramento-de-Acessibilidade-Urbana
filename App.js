@@ -2,13 +2,9 @@ import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
-<<<<<<< HEAD
-import { createStackNavigator } from '@react-navigation/stack';
-=======
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
->>>>>>> a3ac064d80ee28cfdd71c366eeb3a2212b795098
 
 import TelaLogin from './telas/TelaLogin';
 import TelaCriarConta from './telas/TelaCriarConta';
@@ -19,9 +15,6 @@ import TelaPlaceholder from './telas/TelaPlaceholder';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { cores } from './styles';
 
-<<<<<<< HEAD
-const Stack = createStackNavigator();
-=======
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
@@ -39,7 +32,7 @@ function TabsApp() {
         name="Inicio"
         component={TelaHome}
         options={{
-          tabBarLabel: 'Início',
+          tabBarLabel: 'Inicio',
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="home" size={size} color={color} />
           ),
@@ -113,7 +106,6 @@ function Rotas() {
     </Stack.Navigator>
   );
 }
->>>>>>> a3ac064d80ee28cfdd71c366eeb3a2212b795098
 
 export default function App() {
   return (
@@ -127,4 +119,3 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
-w
