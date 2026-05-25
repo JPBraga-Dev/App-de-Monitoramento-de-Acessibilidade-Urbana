@@ -20,6 +20,7 @@ const missingConfigError = {
 const supabaseFallback = {
   auth: {
     getSession: async () => ({ data: { session: null }, error: missingConfigError }),
+    getUser: async () => ({ data: { user: null }, error: missingConfigError }),
     onAuthStateChange: () => ({
       data: {
         subscription: { unsubscribe: () => {} },

@@ -1,8 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { api } from './api';
-import { LOCAIS } from '../data/dadosAcessibilidade';
-
-const STORAGE_KEY = '@acessibilidade_urbana:places';
+import { supabase } from './supabase';
 
 const CHECKLIST_LABELS = {
   ramp: 'Rampa',
@@ -14,24 +10,14 @@ const CHECKLIST_LABELS = {
   accessible_bathroom: 'Banheiro acessível',
 };
 
-const LABEL_TO_CHECKLIST = {
-  Rampa: 'ramp',
-  Calçada: 'sidewalk',
-  Calcada: 'sidewalk',
-  Sinalização: 'sound_signaling',
-  Sinalizacao: 'sound_signaling',
-  Elevador: 'elevator',
-};
-
-const COORDS = {
-  'Shopping Iguatemi Bosque': { latitude: -3.7445, longitude: -38.4822 },
-  'Beira-Mar de Fortaleza': { latitude: -3.7202, longitude: -38.5018 },
-  'Centro Dragao do Mar': { latitude: -3.7248, longitude: -38.5213 },
-  'Terminal Papicu': { latitude: -3.7423, longitude: -38.4838 },
-  'Parque do Coco': { latitude: -3.7477, longitude: -38.4914 },
-  'Praca do Ferreira': { latitude: -3.728, longitude: -38.527 },
-  'Vila do Mar': { latitude: -3.7083, longitude: -38.5678 },
-  'CUCA Mondubim': { latitude: -3.7772, longitude: -38.5778 },
+const STATS_FIELDS = {
+  total_ramp: 'ramp',
+  total_sidewalk: 'sidewalk',
+  total_sound_signaling: 'sound_signaling',
+  total_tactile_floor: 'tactile_floor',
+  total_disabled_parking: 'disabled_parking',
+  total_elevator: 'elevator',
+  total_accessible_bathroom: 'accessible_bathroom',
 };
 
 function getRegionName(place) {
@@ -48,12 +34,16 @@ function getCriteria(place) {
     .map(([key]) => CHECKLIST_LABELS[key] ?? key);
 }
 
-function getChecklistCountsFromCriteria(criteria = []) {
-  return criteria.reduce((acc, label) => {
-    const key = LABEL_TO_CHECKLIST[label];
-    if (key) acc[key] = Number(acc[key] ?? 0) + 1;
-    return acc;
-  }, {});
+function mapSupabaseError(error, fallback = 'Erro ao acessar o Supabase.') {
+  if (!error) return fallback;
+  return error.message ?? fallback;
+}
+
+async function getUsuarioAtualId() {
+  const { data, error } = await supabase.auth.getUser();
+  if (error) throw new Error(error.message);
+  if (!data.user?.id) throw new Error('Usuário não autenticado.');
+  return data.user.id;
 }
 
 export function normalizarLocal(place) {
@@ -62,7 +52,6 @@ export function normalizarLocal(place) {
   const avgRating = Number(place.avg_rating ?? place.avgRating ?? place.nota ?? 0);
   const regionName = getRegionName(place);
   const criteria = getCriteria(place);
-  const coords = COORDS[place.name ?? place.nome] ?? {};
 
   return {
     ...place,
@@ -73,210 +62,201 @@ export function normalizarLocal(place) {
     tipo: place.category ?? place.tipo,
     address: place.address ?? place.endereco ?? '',
     endereco: place.address ?? place.endereco ?? '',
-    latitude: place.latitude != null ? Number(place.latitude) : coords.latitude ?? null,
-    longitude: place.longitude != null ? Number(place.longitude) : coords.longitude ?? null,
+    latitude: place.latitude != null ? Number(place.latitude) : null,
+    longitude: place.longitude != null ? Number(place.longitude) : null,
     avg_rating: avgRating,
     avgRating,
     nota: avgRating,
     region_name: regionName,
     bairro: regionName,
-    notes: place.notes ?? place.observacoes ?? '',
     criterios: criteria,
     criteria,
-    review_count: Number(place.review_count ?? place.reviewCount ?? (avgRating > 0 ? 1 : 0)),
-    checklist_counts: place.checklist_counts ?? getChecklistCountsFromCriteria(criteria),
+    review_count: Number(place.review_count ?? place.reviewCount ?? 0),
+    checklist_counts: place.checklist_counts ?? {},
   };
 }
 
-function seedLocais() {
-  return LOCAIS.map((local) => {
-    const normalizado = normalizarLocal({
-      id: `seed-${local.id}`,
-      name: local.nome,
-      category: local.tipo,
-      address: `${local.tipo} - ${local.bairro}`,
-      region_name: local.bairro,
-      avg_rating: local.nota,
-      criteria: local.criterios,
-      review_count: 1,
-      ...COORDS[local.nome],
+async function buscarResumoAvaliacoes(placeIds) {
+  if (!placeIds.length) return new Map();
+
+  const { data: reviews, error } = await supabase
+    .from('reviews')
+    .select(`
+      id,
+      place_id,
+      rating,
+      accessibility_checklist (
+        ramp,
+        sidewalk,
+        sound_signaling,
+        tactile_floor,
+        disabled_parking,
+        elevator,
+        accessible_bathroom
+      )
+    `)
+    .in('place_id', placeIds);
+
+  if (error) throw new Error(mapSupabaseError(error));
+
+  const resumo = new Map();
+  for (const review of reviews ?? []) {
+    const atual = resumo.get(review.place_id) ?? {
+      review_count: 0,
+      rating_sum: 0,
+      checklist_counts: {},
+    };
+
+    atual.review_count += 1;
+    atual.rating_sum += Number(review.rating ?? 0);
+
+    const checklist = Array.isArray(review.accessibility_checklist)
+      ? review.accessibility_checklist[0]
+      : review.accessibility_checklist;
+
+    for (const campo of Object.keys(CHECKLIST_LABELS)) {
+      atual.checklist_counts[campo] =
+        Number(atual.checklist_counts[campo] ?? 0) + (checklist?.[campo] ? 1 : 0);
+    }
+
+    resumo.set(review.place_id, atual);
+  }
+
+  return resumo;
+}
+
+async function enriquecerLocais(places) {
+  const resumoPorLocal = await buscarResumoAvaliacoes((places ?? []).map((place) => place.id));
+
+  return (places ?? []).map((place) => {
+    const resumo = resumoPorLocal.get(place.id);
+    return normalizarLocal({
+      ...place,
+      review_count: resumo?.review_count ?? 0,
+      checklist_counts: resumo?.checklist_counts ?? {},
     });
-    return normalizado;
   });
 }
 
-async function lerLocaisLocais() {
-  const raw = await AsyncStorage.getItem(STORAGE_KEY);
-  if (raw) return JSON.parse(raw).map(normalizarLocal);
-
-  const iniciais = seedLocais();
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(iniciais));
-  return iniciais;
-}
-
-async function salvarLocaisLocais(locais) {
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(locais));
-}
-
-function passaNosFiltros(local, filtros = {}) {
+function filtrarNoCliente(locais, filtros = {}) {
   const search = (filtros.search ?? filtros.busca ?? '').trim().toLowerCase();
   const category = filtros.category ?? filtros.tipo;
   const region = filtros.region ?? filtros.bairro;
   const minRating = Number(filtros.min_rating ?? filtros.notaMinima ?? 0);
   const criterion = filtros.criterion ?? filtros.criterio;
 
-  if (search) {
-    const texto = `${local.nome} ${local.endereco} ${local.bairro}`.toLowerCase();
-    if (!texto.includes(search)) return false;
-  }
-  if (category && category !== 'Todos' && local.tipo !== category) return false;
-  if (region && region !== 'Todos' && local.bairro !== region) return false;
-  if (minRating && local.nota < minRating) return false;
-  if (criterion && Number(local.checklist_counts?.[criterion] ?? 0) <= 0) return false;
-
-  return true;
-}
-
-function filtrarLocais(locais, filtros = {}) {
-  return locais.filter((local) => passaNosFiltros(local, filtros));
-}
-
-function filtrarMapa(locais, filtro) {
-  const comCoords = locais.filter((local) => local.latitude != null && local.longitude != null);
-  if (filtro === 'rampas') return comCoords.filter((local) => Number(local.checklist_counts?.ramp ?? 0) > 0);
-  if (filtro === 'calcadas') return comCoords.filter((local) => Number(local.checklist_counts?.sidewalk ?? 0) > 0);
-  if (filtro === '4estrelas') return comCoords.filter((local) => local.nota >= 4);
-  return comCoords;
-}
-
-function calcularEstatisticasLocais(locais) {
-  const regioes = new Map();
-  const criteria_counts = {};
-  let total_reviews = 0;
-
-  for (const local of locais) {
-    const atual = regioes.get(local.bairro) ?? { region: local.bairro, places_count: 0, reviews_count: 0, rating_sum: 0 };
-    atual.places_count += 1;
-    atual.reviews_count += Number(local.review_count ?? 0);
-    atual.rating_sum += Number(local.nota ?? 0);
-    regioes.set(local.bairro, atual);
-    total_reviews += Number(local.review_count ?? 0);
-
-    for (const [criterio, total] of Object.entries(local.checklist_counts ?? {})) {
-      criteria_counts[criterio] = Number(criteria_counts[criterio] ?? 0) + Number(total);
+  return locais.filter((local) => {
+    if (search) {
+      const texto = `${local.nome} ${local.endereco} ${local.bairro}`.toLowerCase();
+      if (!texto.includes(search)) return false;
     }
-  }
+    if (category && category !== 'Todos' && local.tipo !== category) return false;
+    if (region && region !== 'Todos' && local.bairro !== region) return false;
+    if (minRating && local.nota < minRating) return false;
+    if (criterion && Number(local.checklist_counts?.[criterion] ?? 0) <= 0) return false;
+    return true;
+  });
+}
 
-  return {
-    total_places: locais.length,
-    total_reviews,
-    by_region: [...regioes.values()].map((item) => ({
-      region: item.region,
-      places_count: item.places_count,
-      reviews_count: item.reviews_count,
-      avg_rating: item.places_count ? item.rating_sum / item.places_count : 0,
-    })),
-    criteria_counts,
-  };
+async function buscarOuCriarRegiao(nomeRegiao) {
+  const nome = nomeRegiao?.trim();
+  if (!nome) return null;
+
+  const { data: existente, error: buscaErro } = await supabase
+    .from('regions')
+    .select('id, name')
+    .ilike('name', nome)
+    .maybeSingle();
+
+  if (buscaErro) throw new Error(mapSupabaseError(buscaErro));
+  if (existente?.id) return existente.id;
+
+  const { data: criada, error: criaErro } = await supabase
+    .from('regions')
+    .insert({ name: nome })
+    .select('id')
+    .single();
+
+  if (criaErro) throw new Error(mapSupabaseError(criaErro));
+  return criada.id;
 }
 
 export async function listarLocais(filtros = {}) {
-  const params = {
-    search: filtros.search ?? filtros.busca,
-    category: filtros.category ?? filtros.tipo,
-    region: filtros.region ?? filtros.bairro,
-    min_rating: filtros.min_rating ?? filtros.notaMinima,
-    criterion: filtros.criterion ?? filtros.criterio,
-    limit: filtros.limit ?? 100,
-  };
+  let query = supabase
+    .from('places')
+    .select('*, regions(name)')
+    .order('created_at', { ascending: false });
 
-  try {
-    const locais = await api.get('/places', params);
-    return (locais ?? []).map(normalizarLocal);
-  } catch {
-    return filtrarLocais(await lerLocaisLocais(), filtros);
+  if (filtros.category && filtros.category !== 'Todos') {
+    query = query.eq('category', filtros.category);
   }
+  if (filtros.min_rating || filtros.notaMinima) {
+    query = query.gte('avg_rating', Number(filtros.min_rating ?? filtros.notaMinima));
+  }
+  if (filtros.search || filtros.busca) {
+    const search = filtros.search ?? filtros.busca;
+    query = query.or(`name.ilike.%${search}%,address.ilike.%${search}%`);
+  }
+
+  const { data, error } = await query;
+  if (error) throw new Error(mapSupabaseError(error));
+
+  return filtrarNoCliente(await enriquecerLocais(data ?? []), filtros);
 }
 
 export async function listarMapa(filtro = 'todos') {
-  try {
-    const locais = await api.get('/places/map', { filter: filtro });
-    return (locais ?? []).map(normalizarLocal);
-  } catch {
-    return filtrarMapa(await lerLocaisLocais(), filtro);
+  const locais = await listarLocais();
+  const comCoords = locais.filter((local) => local.latitude != null && local.longitude != null);
+
+  if (filtro === 'rampas') {
+    return comCoords.filter((local) => Number(local.checklist_counts?.ramp ?? 0) > 0);
   }
+  if (filtro === 'calcadas') {
+    return comCoords.filter((local) => Number(local.checklist_counts?.sidewalk ?? 0) > 0);
+  }
+  if (filtro === '4estrelas') {
+    return comCoords.filter((local) => local.nota >= 4);
+  }
+
+  return comCoords;
 }
 
 export async function criarLocal(payload) {
-  try {
-    const local = await api.post('/places', payload);
-    return normalizarLocal(local);
-  } catch {
-    const locais = await lerLocaisLocais();
-    const local = normalizarLocal({
-      id: `local-${Date.now()}`,
+  const userId = await getUsuarioAtualId();
+  const regionId = await buscarOuCriarRegiao(payload.region_name);
+
+  const { data, error } = await supabase
+    .from('places')
+    .insert({
       name: payload.name,
       category: payload.category,
       address: payload.address,
       latitude: payload.latitude,
       longitude: payload.longitude,
-      region_name: payload.region_name,
-      notes: payload.notes,
-      avg_rating: 0,
-      review_count: 0,
-      checklist_counts: {},
-      criteria: [],
-      created_at: new Date().toISOString(),
-    });
+      region_id: regionId,
+      created_by: userId,
+    })
+    .select('*, regions(name)')
+    .single();
 
-    await salvarLocaisLocais([local, ...locais]);
-    return local;
-  }
-}
+  if (error) throw new Error(mapSupabaseError(error, 'Erro ao salvar local.'));
 
-export async function criarAvaliacaoLocal(placeId, payload) {
-  const locais = await lerLocaisLocais();
-  const index = locais.findIndex((local) => String(local.id) === String(placeId));
-  if (index < 0) throw new Error('Local não encontrado.');
-
-  const local = locais[index];
-  const reviewCount = Number(local.review_count ?? 0);
-  const novaMedia = ((Number(local.nota ?? 0) * reviewCount) + Number(payload.rating)) / (reviewCount + 1);
-  const checklist_counts = { ...(local.checklist_counts ?? {}) };
-
-  for (const [campo, marcado] of Object.entries(payload.checklist ?? {})) {
-    if (marcado) checklist_counts[campo] = Number(checklist_counts[campo] ?? 0) + 1;
-  }
-
-  const atualizado = normalizarLocal({
-    ...local,
-    avg_rating: novaMedia,
-    review_count: reviewCount + 1,
-    checklist_counts,
-  });
-
-  locais[index] = atualizado;
-  await salvarLocaisLocais(locais);
-
-  return {
-    id: `review-${Date.now()}`,
-    place_id: placeId,
-    rating: payload.rating,
-    comment: payload.comment,
-    checklist: payload.checklist,
-    created_at: new Date().toISOString(),
-    place: atualizado,
-  };
+  const [local] = await enriquecerLocais([data]);
+  return local;
 }
 
 export async function carregarLocal(id) {
-  try {
-    const local = await api.get(`/places/${id}`);
-    return normalizarLocal(local);
-  } catch {
-    const locais = await lerLocaisLocais();
-    return locais.find((local) => String(local.id) === String(id)) ?? null;
-  }
+  const { data, error } = await supabase
+    .from('places')
+    .select('*, regions(name)')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) throw new Error(mapSupabaseError(error));
+  if (!data) return null;
+
+  const [local] = await enriquecerLocais([data]);
+  return local;
 }
 
 export async function carregarLocalCompleto(id) {
@@ -284,19 +264,47 @@ export async function carregarLocalCompleto(id) {
 }
 
 export async function listarRegioes() {
-  try {
-    return await api.get('/places/regions');
-  } catch {
-    const locais = await lerLocaisLocais();
-    return [...new Set(locais.map((local) => local.bairro).filter(Boolean))]
-      .map((name) => ({ id: name, name }));
-  }
+  const { data, error } = await supabase
+    .from('regions')
+    .select('id, name')
+    .order('name', { ascending: true });
+
+  if (error) throw new Error(mapSupabaseError(error));
+  return data ?? [];
 }
 
 export async function carregarEstatisticas() {
-  try {
-    return await api.get('/places/stats');
-  } catch {
-    return calcularEstatisticasLocais(await lerLocaisLocais());
-  }
+  const { data, error } = await supabase
+    .from('stats_by_region')
+    .select('*')
+    .order('region_name', { ascending: true });
+
+  if (error) throw new Error(mapSupabaseError(error));
+
+  const criteriaCounts = {};
+  let totalPlaces = 0;
+  let totalReviews = 0;
+
+  const byRegion = (data ?? []).map((row) => {
+    totalPlaces += Number(row.total_places ?? 0);
+    totalReviews += Number(row.total_reviews ?? 0);
+
+    for (const [field, key] of Object.entries(STATS_FIELDS)) {
+      criteriaCounts[key] = Number(criteriaCounts[key] ?? 0) + Number(row[field] ?? 0);
+    }
+
+    return {
+      region: row.region_name,
+      places_count: Number(row.total_places ?? 0),
+      reviews_count: Number(row.total_reviews ?? 0),
+      avg_rating: Number(row.avg_rating ?? 0),
+    };
+  });
+
+  return {
+    total_places: totalPlaces,
+    total_reviews: totalReviews,
+    by_region: byRegion,
+    criteria_counts: criteriaCounts,
+  };
 }
