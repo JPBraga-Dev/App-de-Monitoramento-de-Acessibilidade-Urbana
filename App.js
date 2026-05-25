@@ -4,7 +4,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import TelaLogin from './src/screens/TelaLogin';
 import TelaCriarConta from './src/screens/TelaCriarConta';
@@ -29,54 +28,57 @@ function TabsApp() {
         headerShown: false,
         tabBarActiveTintColor: cores.primaria,
         tabBarInactiveTintColor: cores.textoSecundario,
-        tabBarStyle: { paddingTop: 6 },
-        tabBarLabelStyle: { fontSize: 11, marginBottom: 2 },
+        tabBarStyle: { paddingTop: 8, height: 70 },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '700', marginBottom: 6 },
       }}>
       <Tab.Screen
         name="Inicio"
         component={TelaHome}
         options={{
           tabBarLabel: 'Inicio',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="home" size={size} color={color} />
-          ),
+          tabBarIcon: () => null,
         }}
       />
       <Tab.Screen
         name="Mapa"
         component={TelaInicial}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="map" size={size} color={color} />
-          ),
+          tabBarLabel: 'Mapa',
+          tabBarIcon: () => null,
+        }}
+      />
+      <Tab.Screen
+        name="Buscar"
+        component={TelaBuscarLocais}
+        options={{
+          tabBarLabel: 'Buscar',
+          tabBarIcon: () => null,
         }}
       />
       <Tab.Screen
         name="Avaliar"
         component={TelaAvaliar}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="star-outline" size={size} color={color} />
-          ),
+          tabBarLabel: 'Avaliar',
+          tabBarIcon: () => null,
+          tabBarActiveTintColor: '#FFFFFF',
+          tabBarActiveBackgroundColor: cores.primaria,
+        }}
+      />
+      <Tab.Screen
+        name="Cadastro"
+        component={TelaCadastroLocal}
+        options={{
+          tabBarLabel: 'Cadastro',
+          tabBarIcon: () => null,
         }}
       />
       <Tab.Screen
         name="Ranking"
         component={TelaRanking}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="trophy-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Estatisticas"
-        component={TelaEstatisticasRegiao}
-        options={{
-          tabBarLabel: 'Estatisticas',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="chart-bar" size={size} color={color} />
-          ),
+          tabBarLabel: 'Ranking',
+          tabBarIcon: () => null,
         }}
       />
     </Tab.Navigator>
@@ -99,8 +101,7 @@ function Rotas() {
       {session ? (
         <>
           <Stack.Screen name="App" component={TabsApp} />
-          <Stack.Screen name="Buscar" component={TelaBuscarLocais} />
-          <Stack.Screen name="CadastroLocal" component={TelaCadastroLocal} />
+          <Stack.Screen name="Estatisticas" component={TelaEstatisticasRegiao} />
         </>
       ) : (
         <>

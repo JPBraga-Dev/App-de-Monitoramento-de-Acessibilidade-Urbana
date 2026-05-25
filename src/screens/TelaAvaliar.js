@@ -1,6 +1,7 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SafeAreaView, View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LOCAIS } from '../data/dadosAcessibilidade';
 
 const GREEN = '#21B06B';
 const HEADER = '#1F7D4A';
@@ -10,22 +11,21 @@ const TXT = '#E8E8E8';
 const MUTED = '#A7AFB8';
 const STAR = '#F1B500';
 
-function Linha({ id, label, checks, setChecks, right }) {
+function Linha({ id, label, checks, setChecks }) {
   return (
     <TouchableOpacity style={s.checkRow} onPress={() => setChecks((p) => ({ ...p, [id]: !p[id] }))} activeOpacity={0.9}>
       <View style={[s.checkBox, checks[id] && s.checkBoxOn]}>
         {checks[id] ? <Ionicons name="checkmark" size={13} color="#fff" /> : null}
       </View>
       <Text style={s.checkText}>{label}</Text>
-      {right === 'ok' ? <Text style={{ color: GREEN, fontWeight: '700' }}>OK</Text> : null}
-      {right === 'x' ? <Text style={{ color: '#D84343', fontWeight: '700' }}>X</Text> : null}
     </TouchableOpacity>
   );
 }
 
 function TelaAvaliar({ navigation, route }) {
-  const localNome = route?.params?.localNome ?? 'Shopping Iguatemi Bosque';
-  const localEndereco = route?.params?.localEndereco ?? 'Estabelecimento - Fortaleza/CE';
+  const localInicial = route?.params?.localNome;
+  const localInicialObj = LOCAIS.find((l) => l.nome === localInicial) ?? LOCAIS[0];
+  const [localSelecionadoId, setLocalSelecionadoId] = useState(localInicialObj.id);
   const [notaGeral, setNotaGeral] = useState(4);
   const [checks, setChecks] = useState({
     rampa: true,
@@ -37,7 +37,13 @@ function TelaAvaliar({ navigation, route }) {
     banheiro: true,
   });
 
+  const localSelecionado = useMemo(
+    () => LOCAIS.find((l) => l.id === localSelecionadoId) ?? LOCAIS[0],
+    [localSelecionadoId]
+  );
   const totalMarcados = useMemo(() => Object.values(checks).filter(Boolean).length, [checks]);
+  const localNome = localSelecionado.nome;
+  const localEndereco = `${localSelecionado.tipo} - ${localSelecionado.bairro}`;
 
   const salvar = () => {
     Alert.alert('Avaliacao salva', `${localNome}\nCriterios atendidos: ${totalMarcados}/7\nNota: ${notaGeral}/5`);
@@ -51,14 +57,29 @@ function TelaAvaliar({ navigation, route }) {
         </TouchableOpacity>
         <Text style={s.headerTitle}>Avaliacao de Acessibilidade</Text>
       </View>
+
       <ScrollView contentContainerStyle={s.content}>
+        <Text style={s.block}>Selecionar local</Text>
+        <View style={s.locaisWrap}>
+          {LOCAIS.map((local) => (
+            <TouchableOpacity
+              key={local.id}
+              onPress={() => setLocalSelecionadoId(local.id)}
+              style={[s.localChip, localSelecionadoId === local.id && s.localChipAtivo]}>
+              <Text style={[s.localChipTexto, localSelecionadoId === local.id && s.localChipTextoAtivo]} numberOfLines={1}>
+                {local.nome}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
         <Text style={s.placeTitle}>{localNome}</Text>
         <Text style={s.placeSub}>{localEndereco}</Text>
 
         <Text style={s.block}>Checklist de Criterios</Text>
         <Linha id="rampa" label="Rampa de acesso" checks={checks} setChecks={setChecks} />
-        <Linha id="calcada" label="Calcada regular" checks={checks} setChecks={setChecks} right="ok" />
-        <Linha id="sinalizacao" label="Sinalizacao sonora" checks={checks} setChecks={setChecks} right="x" />
+        <Linha id="calcada" label="Calcada regular" checks={checks} setChecks={setChecks} />
+        <Linha id="sinalizacao" label="Sinalizacao sonora" checks={checks} setChecks={setChecks} />
         <Linha id="piso" label="Piso tatil" checks={checks} setChecks={setChecks} />
         <Linha id="vaga" label="Vaga para deficiente" checks={checks} setChecks={setChecks} />
         <Linha id="elevador" label="Elevador/plataforma" checks={checks} setChecks={setChecks} />
@@ -88,9 +109,24 @@ const s = StyleSheet.create({
   header: { height: 84, backgroundColor: HEADER, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
   headerTitle: { color: '#fff', fontSize: 16, fontWeight: '700' },
   content: { padding: 16, paddingBottom: 24 },
-  placeTitle: { fontSize: 17, fontWeight: '700', color: TXT },
+  placeTitle: { fontSize: 17, fontWeight: '700', color: TXT, marginTop: 10 },
   placeSub: { color: MUTED, marginTop: 2, fontSize: 13 },
   block: { marginTop: 16, color: TXT, fontSize: 18, fontWeight: '700' },
+  locaisWrap: { marginTop: 8, gap: 8 },
+  localChip: {
+    borderWidth: 1,
+    borderColor: '#3E4650',
+    backgroundColor: CARD,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  localChipAtivo: {
+    borderColor: GREEN,
+    backgroundColor: '#1E3B2F',
+  },
+  localChipTexto: { color: TXT, fontSize: 13, fontWeight: '600' },
+  localChipTextoAtivo: { color: '#D1FAE5' },
   checkRow: {
     height: 42,
     borderWidth: 1,
@@ -111,4 +147,3 @@ const s = StyleSheet.create({
 });
 
 export default TelaAvaliar;
-

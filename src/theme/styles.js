@@ -1,12 +1,12 @@
 ﻿import { StyleSheet } from 'react-native';
 
 export const cores = {
-  primaria: '#3498DB',
-  primariaEscura: '#1D4E89',
-  fundo: '#F8FAFC',
-  texto: '#0F172A',
-  textoSecundario: '#64748B',
-  borda: '#CBD5E1',
+  primaria: '#21B06B',
+  primariaEscura: '#1F7D4A',
+  fundo: '#1F2329',
+  texto: '#E8E8E8',
+  textoSecundario: '#A7AFB8',
+  borda: '#4A5563',
 };
 
 const styles = StyleSheet.create({
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: cores.borda,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#232930',
     paddingHorizontal: 14,
     paddingVertical: 12,
     color: cores.texto,
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     borderColor: cores.borda,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#232930',
     marginTop: 2,
   },
   checkbox_marcado: {
@@ -160,11 +160,11 @@ const styles = StyleSheet.create({
   },
   info_card: {
     marginTop: 16,
-    backgroundColor: '#EAF4FF',
+    backgroundColor: '#232930',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: cores.borda,
   },
   info_card_texto: {
     color: cores.textoSecundario,
