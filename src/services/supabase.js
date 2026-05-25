@@ -1,4 +1,4 @@
-﻿import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -7,14 +7,14 @@ const supabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 if (!supabaseConfigured) {
   console.warn(
-    '[supabase] EXPO_PUBLIC_SUPABASE_URL e/ou EXPO_PUBLIC_SUPABASE_ANON_KEY nao definidas. ' +
-      'Crie um arquivo .env na raiz do projeto (veja .env.example).'
+    '[supabase] EXPO_PUBLIC_SUPABASE_URL e/ou EXPO_PUBLIC_SUPABASE_ANON_KEY não definidas. ' +
+      'Crie um arquivo .env na raiz do projeto.'
   );
 }
 
 const missingConfigError = {
   message:
-    'Supabase nao configurado. Defina EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_ANON_KEY no arquivo .env.',
+    'Supabase não configurado. Defina EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_ANON_KEY no arquivo .env.',
 };
 
 const supabaseFallback = {
@@ -28,7 +28,7 @@ const supabaseFallback = {
     signInWithPassword: async () => ({ data: null, error: missingConfigError }),
     signUp: async () => ({ data: null, error: missingConfigError }),
     resetPasswordForEmail: async () => ({ data: null, error: missingConfigError }),
-    signOut: async () => ({ error: missingConfigError }),
+    signOut: async () => ({ error: null }),
   },
 };
 
@@ -44,4 +44,3 @@ export const supabase = supabaseConfigured
   : supabaseFallback;
 
 export const isSupabaseConfigured = supabaseConfigured;
-

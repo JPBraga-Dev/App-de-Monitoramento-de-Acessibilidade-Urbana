@@ -10,6 +10,27 @@ const router = Router();
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MINUTES = 15;
 
+function validar(req, res) {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    res.status(400).json({ errors: errors.array() });
+    return false;
+  }
+  return true;
+}
+
+function assinarToken(user) {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET não configurado no backend.');
+  }
+
+  return jwt.sign(
+    { id: user.id, email: user.email, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRES_IN ?? '7d' }
+  );
+}
+
 // POST /auth/register
 router.post(
   '/register',
@@ -19,10 +40,7 @@ router.post(
     body('name').trim().notEmpty(),
   ],
   async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
-    }
+    if (!validar(req, res)) return;
 
     const { email, password, name } = req.body;
 
@@ -53,17 +71,15 @@ router.post(
       .insert({ user_id: user.id, name });
 
     if (profileErr) {
-      // Usuário criado mas perfil falhou — retorna aviso mas não bloqueia
       console.error('Erro ao criar perfil:', profileErr.message);
     }
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN ?? '7d' }
-    );
-
-    return res.status(201).json({ token, user: { id: user.id, email: user.email, role: user.role, name } });
+    try {
+      const token = assinarToken(user);
+      return res.status(201).json({ token, user: { id: user.id, email: user.email, role: user.role, name } });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
   }
 );
 
@@ -72,10 +88,7 @@ router.post(
   '/login',
   [body('email').isEmail().normalizeEmail(), body('password').notEmpty()],
   async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
-    }
+    if (!validar(req, res)) return;
 
     const { email, password } = req.body;
 
@@ -117,7 +130,6 @@ router.post(
       return res.status(401).json({ error: 'Credenciais inválidas.' });
     }
 
-    // Reset de tentativas e registro de último login
     await supabase
       .from('users')
       .update({ failed_login_attempts: 0, locked_until: null, last_sign_in_at: new Date().toISOString() })
@@ -129,22 +141,21 @@ router.post(
       .eq('user_id', user.id)
       .maybeSingle();
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN ?? '7d' }
-    );
-
-    return res.json({
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        name: profile?.name ?? null,
-        avatar_url: profile?.avatar_url ?? null,
-      },
-    });
+    try {
+      const token = assinarToken(user);
+      return res.json({
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          name: profile?.name ?? null,
+          avatar_url: profile?.avatar_url ?? null,
+        },
+      });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
   }
 );
 
@@ -171,8 +182,7 @@ router.put(
   requireAuth,
   [body('name').optional().trim().notEmpty(), body('avatar_url').optional().isURL()],
   async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+    if (!validar(req, res)) return;
 
     const { name, avatar_url } = req.body;
     const update = {};

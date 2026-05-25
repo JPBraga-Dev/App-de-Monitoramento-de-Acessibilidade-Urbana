@@ -10,7 +10,7 @@ function TelaPlaceholder({ route }) {
     <View style={[styles.container_centralizado, { alignItems: 'center' }]}>
       <MaterialCommunityIcons name={icone} size={64} color={cores.primaria} />
       <Text style={[styles.titulo_secao, { marginTop: 16 }]}>{titulo}</Text>
-      <Text style={styles.descricao}>Esta tela estÃ¡ em desenvolvimento.</Text>
+      <Text style={styles.descricao}>Esta tela está em desenvolvimento.</Text>
     </View>
   );
 }

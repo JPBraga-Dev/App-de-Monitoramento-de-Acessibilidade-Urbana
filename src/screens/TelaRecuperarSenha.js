@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Text, View, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
@@ -11,7 +11,7 @@ function TelaRecuperarSenha({ navigation }) {
 
   const handleEnviarLink = async () => {
     if (!email) {
-      Alert.alert('AtenÃ§Ã£o', 'Informe seu e-mail.');
+      Alert.alert('Atenção', 'Informe seu e-mail.');
       return;
     }
 
@@ -58,7 +58,7 @@ function TelaRecuperarSenha({ navigation }) {
 
       <Text style={styles.titulo_secao}>Esqueceu sua senha?</Text>
       <Text style={styles.descricao}>
-        Digite seu e-mail para receber o link de recuperaÃ§Ã£o.
+        Digite seu e-mail para receber o link de recuperação.
       </Text>
 
       <View style={styles.campo}>
@@ -94,7 +94,7 @@ function TelaRecuperarSenha({ navigation }) {
           color={cores.primariaEscura}
         />
         <Text style={styles.info_card_texto}>
-          Verifique sua caixa de entrada e spam apÃ³s o envio.
+          Verifique sua caixa de entrada e spam após o envio.
         </Text>
       </View>
     </View>
@@ -102,4 +102,3 @@ function TelaRecuperarSenha({ navigation }) {
 }
 
 export default TelaRecuperarSenha;
-

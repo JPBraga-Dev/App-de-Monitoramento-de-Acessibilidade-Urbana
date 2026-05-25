@@ -1,70 +1,41 @@
-# Acessecidade — Acessibilidade Urbana
+# Acesse Cidade - Acessibilidade Urbana
 
-Aplicativo mobile em **React Native / Expo**.
+Aplicativo mobile em React Native / Expo com Supabase para autenticação.
 
-## Como executar
+## Como Executar O App
 
-Pré-requisitos: Node.js 18+ e o app **Expo Go** no celular (ou emulador Android/iOS).
+Pré-requisitos: Node.js 18+ e Expo Go no celular ou emulador.
 
 ```bash
-cd AcessibilidadeUrbana
 npm install
 npm start
 ```
 
-Depois, leia o QR Code com o Expo Go ou pressione `a` (Android) / `i` (iOS) no terminal.
+Configure o `.env` com as credenciais públicas do Supabase:
 
-## Configuração do Supabase
-
-1. Crie um projeto em [supabase.com](https://supabase.com).
-2. Em **Project Settings → API**, copie `Project URL` e a chave `anon public`.
-3. Copie o arquivo de exemplo e preencha com suas credenciais:
-
-```bash
-cp .env.example .env
-```
-
-4. Edite `.env`:
-
-```
+```env
 EXPO_PUBLIC_SUPABASE_URL=https://SEU-PROJETO.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=sua-anon-key-aqui
 ```
 
-5. Reinicie o Expo com cache limpo para carregar as variáveis:
+A API Express é opcional durante o desenvolvimento. Se ela não estiver disponível, locais e avaliações usam armazenamento local no app para manter o fluxo funcionando.
+
+## Backend Opcional
 
 ```bash
-npx expo start -c
+cd backend
+npm install
+cp .env.example .env
+npm run dev
 ```
 
-> As variáveis com prefixo `EXPO_PUBLIC_` são embutidas no bundle do app e podem ser lidas via `process.env` em qualquer arquivo. O arquivo `.env` já está no `.gitignore`.
+Antes de usar o backend, rode `backend/schema.sql` no SQL Editor do Supabase.
 
-## Estrutura
+## Fluxo Principal
 
-```
-AcessibilidadeUrbana/
-├── App.js                     # Container de navegação (Stack)
-├── index.js                   # Entry point do Expo
-├── app.json                   # Configuração do Expo
-├── babel.config.js
-├── package.json
-├── styles.js                  # Estilos compartilhados
-├── .env.example               # Modelo de variáveis de ambiente
-├── lib/
-│   └── supabase.js            # Client do Supabase (auth + storage)
-└── telas/
-    ├── TelaLogin.js
-    └── TelaCriarConta.js
-```
-
-## Fluxo de navegação
-
-```
-Login ──► CriarConta
-```
-
-## Autenticação
-
-- `TelaCriarConta` usa `supabase.auth.signUp` (salva o `nome` em `user_metadata`).
-- `TelaLogin` usa `supabase.auth.signInWithPassword`.
-- A sessão é persistida no `AsyncStorage` e é renovada automaticamente.
+1. Usuário entra ou cria conta pelo Supabase.
+2. Usuário cadastra um local.
+3. App salva o local na API, ou localmente se a API estiver indisponível.
+4. App navega para avaliação do local criado.
+5. Usuário salva uma avaliação com nota, comentário e checklist.
+6. Busca, mapa, ranking e estatísticas refletem os dados atualizados.

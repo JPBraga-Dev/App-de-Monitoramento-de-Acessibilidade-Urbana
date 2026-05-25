@@ -3,10 +3,22 @@
 export const cores = {
   primaria: '#21B06B',
   primariaEscura: '#1F7D4A',
+  primariaPressionada: '#1F8D57',
   fundo: '#1F2329',
+  superficie: '#232930',
+  superficieElevada: '#29313A',
+  superficieAtiva: '#1E3B2F',
   texto: '#E8E8E8',
   textoSecundario: '#A7AFB8',
+  textoSuave: '#C2C7CD',
   borda: '#4A5563',
+  bordaSuave: '#3E4650',
+  branco: '#FFFFFF',
+  sucesso: '#21B06B',
+  aviso: '#E4A11B',
+  intermediario: '#E67E22',
+  critico: '#DC2626',
+  estrela: '#F1B500',
 };
 
 const styles = StyleSheet.create({
@@ -72,7 +84,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: cores.borda,
     borderRadius: 12,
-    backgroundColor: '#232930',
+    backgroundColor: cores.superficie,
     paddingHorizontal: 14,
     paddingVertical: 12,
     color: cores.texto,
@@ -97,7 +109,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   botao_primario_texto: {
-    color: '#FFFFFF',
+    color: cores.branco,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -126,7 +138,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     borderColor: cores.borda,
-    backgroundColor: '#232930',
+    backgroundColor: cores.superficie,
     marginTop: 2,
   },
   checkbox_marcado: {
@@ -160,7 +172,7 @@ const styles = StyleSheet.create({
   },
   info_card: {
     marginTop: 16,
-    backgroundColor: '#232930',
+    backgroundColor: cores.superficie,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,

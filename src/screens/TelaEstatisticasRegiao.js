@@ -1,20 +1,30 @@
-﻿import { useMemo } from 'react';
-import { SafeAreaView, View, Text, ScrollView, StyleSheet } from 'react-native';
-import { LOCAIS } from '../data/dadosAcessibilidade';
+import { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, SafeAreaView, View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
+import { cores } from '../theme/styles';
+import { usePlaces } from '../contexts/PlacesContext';
 
-const HEADER = '#1F7D4A';
-const BG = '#1F2329';
-const CARD = '#232930';
-const TXT = '#E8E8E8';
-const MUTED = '#A7AFB8';
+const CRITERIOS = {
+  ramp: 'Rampa',
+  sidewalk: 'Calçada',
+  sound_signaling: 'Sinalização',
+  tactile_floor: 'Piso tátil',
+  disabled_parking: 'Vaga PCD',
+  elevator: 'Elevador',
+  accessible_bathroom: 'Banheiro',
+};
 
-function Barra({ label, value }) {
+function Barra({ label, value, places, reviews }) {
   const largura = Math.max(6, Math.round((value / 5) * 100));
-  const cor = value >= 4.5 ? '#21B06B' : value >= 4 ? '#E4A11B' : '#D84343';
+  const cor = value >= 4.5 ? cores.sucesso : value >= 4 ? cores.aviso : cores.critico;
   return (
     <View style={{ marginTop: 10 }}>
       <View style={s.rowTop}>
-        <Text style={s.rowLabel}>{label}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={s.rowLabel}>{label}</Text>
+          <Text style={s.rowMeta}>{places} locais - {reviews} avaliações</Text>
+        </View>
         <Text style={s.rowValue}>{value.toFixed(1)}</Text>
       </View>
       <View style={s.trilha}>
@@ -25,9 +35,9 @@ function Barra({ label, value }) {
 }
 
 function Coluna({ label, value, max }) {
-  const altura = Math.max(8, Math.round((value / max) * 120));
+  const altura = Math.max(8, Math.round((value / Math.max(max, 1)) * 120));
   return (
-    <View style={{ alignItems: 'center', width: 60 }}>
+    <View style={{ alignItems: 'center', width: 62 }}>
       <View style={[s.coluna, { height: altura }]} />
       <Text style={s.colunaValor}>{value}</Text>
       <Text style={s.colunaLabel}>{label}</Text>
@@ -35,47 +45,128 @@ function Coluna({ label, value, max }) {
   );
 }
 
-function TelaEstatisticasRegiao() {
-  const medias = useMemo(() => {
-    const regioes = ['Centro', 'Zona Sul', 'Zona Norte', 'Zona Leste'];
-    return regioes.map((r) => {
-      const arr = LOCAIS.filter((l) => l.bairro === r);
-      if (!arr.length) return { regiao: r, media: 0 };
-      return { regiao: r, media: arr.reduce((s, i) => s + i.nota, 0) / arr.length };
-    });
-  }, []);
+function calcularFallback(locais) {
+  const regioes = new Map();
+  const criteria_counts = {};
+  let total_reviews = 0;
 
-  const criterios = useMemo(() => {
-    const mapa = {};
-    for (const l of LOCAIS) {
-      for (const c of l.criterios) mapa[c] = (mapa[c] ?? 0) + 1;
+  for (const local of locais) {
+    const atual = regioes.get(local.bairro) ?? { region: local.bairro, places_count: 0, reviews_count: 0, rating_sum: 0 };
+    atual.places_count += 1;
+    atual.reviews_count += local.review_count;
+    atual.rating_sum += local.nota;
+    regioes.set(local.bairro, atual);
+    total_reviews += local.review_count;
+
+    for (const [criterio, total] of Object.entries(local.checklist_counts ?? {})) {
+      criteria_counts[criterio] = Number(criteria_counts[criterio] ?? 0) + Number(total);
     }
-    const arr = Object.entries(mapa).map(([criterio, total]) => ({ criterio, total }));
-    return arr.sort((a, b) => b.total - a.total);
-  }, []);
+  }
+
+  return {
+    total_places: locais.length,
+    total_reviews,
+    by_region: [...regioes.values()].map((item) => ({
+      ...item,
+      avg_rating: item.places_count ? item.rating_sum / item.places_count : 0,
+    })),
+    criteria_counts,
+  };
+}
+
+function TelaEstatisticasRegiao({ navigation }) {
+  const { locais, carregarLocais, carregarEstatisticas } = usePlaces();
+  const [statsApi, setStatsApi] = useState(null);
+  const [erro, setErro] = useState(null);
+  const [carregando, setCarregando] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let ativo = true;
+
+      async function carregar() {
+        setCarregando(true);
+        setErro(null);
+        try {
+          await carregarLocais();
+          const stats = await carregarEstatisticas();
+          if (ativo) setStatsApi(stats);
+        } catch (error) {
+          if (ativo) setErro(error.message);
+        } finally {
+          if (ativo) setCarregando(false);
+        }
+      }
+
+      carregar();
+
+      return () => {
+        ativo = false;
+      };
+    }, [carregarEstatisticas, carregarLocais])
+  );
+
+  const stats = statsApi ?? calcularFallback(locais);
+  const medias = stats.by_region ?? [];
+  const criterios = useMemo(() => {
+    return Object.entries(stats.criteria_counts ?? {})
+      .map(([criterio, total]) => ({ criterio, label: CRITERIOS[criterio] ?? criterio, total }))
+      .sort((a, b) => b.total - a.total);
+  }, [stats.criteria_counts]);
 
   const maxCrit = criterios.length ? criterios[0].total : 1;
 
   return (
     <SafeAreaView style={s.screen}>
       <View style={s.header}>
-        <Text style={s.headerTitle}>Estatisticas por Regiao</Text>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={20} color={cores.branco} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Estatísticas por Região</Text>
       </View>
       <ScrollView contentContainerStyle={s.content}>
-        <Text style={s.section}>Desempenho medio por regiao</Text>
-        <View style={s.card}>
-          {medias.map((m) => (
-            <Barra key={m.regiao} label={m.regiao} value={m.media} />
-          ))}
+        {carregando ? <ActivityIndicator color={cores.primaria} style={{ marginBottom: 14 }} /> : null}
+        {erro ? <Text style={s.erro}>{erro}</Text> : null}
+
+        <View style={s.summaryGrid}>
+          <View style={s.summaryBox}>
+            <Text style={s.summaryValue}>{stats.total_places ?? 0}</Text>
+            <Text style={s.summaryLabel}>locais</Text>
+          </View>
+          <View style={s.summaryBox}>
+            <Text style={s.summaryValue}>{stats.total_reviews ?? 0}</Text>
+            <Text style={s.summaryLabel}>avaliações</Text>
+          </View>
         </View>
 
-        <Text style={s.section}>Criterios mais avaliados</Text>
+        <Text style={s.section}>Desempenho médio por região</Text>
         <View style={s.card}>
-          <View style={s.grafico}>
-            {criterios.map((c) => (
-              <Coluna key={c.criterio} label={c.criterio} value={c.total} max={maxCrit} />
-            ))}
-          </View>
+          {medias.length ? (
+            medias.map((m) => (
+              <Barra
+                key={m.region}
+                label={m.region}
+                value={Number(m.avg_rating ?? 0)}
+                places={Number(m.places_count ?? 0)}
+                reviews={Number(m.reviews_count ?? 0)}
+              />
+            ))
+          ) : (
+            <Text style={s.emptyText}>Nenhum local cadastrado ainda.</Text>
+          )}
+        </View>
+
+        <Text style={s.section}>Critérios mais encontrados</Text>
+        <View style={s.card}>
+          {criterios.length ? (
+            <View style={s.grafico}>
+              {criterios.map((c) => (
+                <Coluna key={c.criterio} label={c.label} value={c.total} max={maxCrit} />
+              ))}
+            </View>
+          ) : (
+            <Text style={s.emptyText}>Nenhuma avaliação com checklist ainda.</Text>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -83,22 +174,29 @@ function TelaEstatisticasRegiao() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: BG },
-  header: { height: 84, backgroundColor: HEADER, justifyContent: 'center', paddingHorizontal: 16 },
-  headerTitle: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  screen: { flex: 1, backgroundColor: cores.fundo },
+  header: { height: 84, backgroundColor: cores.primariaEscura, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
+  backBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { color: cores.branco, fontSize: 16, fontWeight: '700' },
   content: { padding: 16, paddingBottom: 24 },
-  section: { color: TXT, fontSize: 18, fontWeight: '700', marginBottom: 10, marginTop: 6 },
-  card: { backgroundColor: CARD, borderWidth: 1, borderColor: '#3E4650', borderRadius: 12, padding: 12, marginBottom: 16 },
-  rowTop: { flexDirection: 'row', justifyContent: 'space-between' },
-  rowLabel: { color: TXT, fontWeight: '600' },
-  rowValue: { color: MUTED, fontWeight: '700' },
-  trilha: { marginTop: 6, backgroundColor: '#3C4450', borderRadius: 999, height: 10, overflow: 'hidden' },
+  erro: { color: cores.critico, marginBottom: 12, lineHeight: 20 },
+  summaryGrid: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  summaryBox: { flex: 1, backgroundColor: cores.superficie, borderWidth: 1, borderColor: cores.bordaSuave, borderRadius: 12, padding: 12 },
+  summaryValue: { color: cores.texto, fontWeight: '800', fontSize: 24 },
+  summaryLabel: { color: cores.textoSecundario, marginTop: 2 },
+  section: { color: cores.texto, fontSize: 18, fontWeight: '700', marginBottom: 10, marginTop: 6 },
+  card: { backgroundColor: cores.superficie, borderWidth: 1, borderColor: cores.bordaSuave, borderRadius: 12, padding: 12, marginBottom: 16 },
+  rowTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  rowLabel: { color: cores.texto, fontWeight: '600' },
+  rowMeta: { color: cores.textoSecundario, marginTop: 2, fontSize: 11 },
+  rowValue: { color: cores.textoSecundario, fontWeight: '700' },
+  trilha: { marginTop: 6, backgroundColor: cores.bordaSuave, borderRadius: 999, height: 10, overflow: 'hidden' },
   progresso: { height: 10, borderRadius: 999 },
-  grafico: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 170, paddingTop: 12 },
-  coluna: { width: 26, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: '#21B06B' },
-  colunaValor: { color: TXT, marginTop: 4, fontSize: 12, fontWeight: '700' },
-  colunaLabel: { color: MUTED, marginTop: 2, fontSize: 10, textAlign: 'center' },
+  grafico: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 170, paddingTop: 12, flexWrap: 'wrap', rowGap: 12 },
+  coluna: { width: 26, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: cores.primaria },
+  colunaValor: { color: cores.texto, marginTop: 4, fontSize: 12, fontWeight: '700' },
+  colunaLabel: { color: cores.textoSecundario, marginTop: 2, fontSize: 10, textAlign: 'center' },
+  emptyText: { color: cores.textoSecundario, lineHeight: 20 },
 });
 
 export default TelaEstatisticasRegiao;
-

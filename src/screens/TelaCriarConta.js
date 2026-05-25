@@ -1,11 +1,11 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Text, View, TouchableOpacity, TextInput, Alert, ScrollView } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Linking from 'expo-linking';
 import styles, { cores } from '../theme/styles';
-import { supabase } from '../services/supabase';
+import { useAuth } from '../contexts/AuthContext';
 
 function TelaCriarConta({ navigation }) {
+  const { cadastrar } = useAuth();
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -15,44 +15,36 @@ function TelaCriarConta({ navigation }) {
 
   const handleCriarConta = async () => {
     if (!nome || !email || !senha || !confirmarSenha) {
-      Alert.alert('AtenÃ§Ã£o', 'Preencha todos os campos.');
+      Alert.alert('Atenção', 'Preencha todos os campos.');
       return;
     }
-    if (senha.length < 8) {
-      Alert.alert('AtenÃ§Ã£o', 'A senha deve ter no mÃ­nimo 8 caracteres.');
+    if (senha.length < 6) {
+      Alert.alert('Atenção', 'A senha deve ter no mínimo 6 caracteres.');
       return;
     }
     if (senha !== confirmarSenha) {
-      Alert.alert('AtenÃ§Ã£o', 'As senhas nÃ£o coincidem.');
+      Alert.alert('Atenção', 'As senhas não coincidem.');
       return;
     }
     if (!aceitouTermos) {
-      Alert.alert('AtenÃ§Ã£o', 'VocÃª precisa aceitar os Termos de Uso.');
+      Alert.alert('Atenção', 'Você precisa aceitar os Termos de Uso.');
       return;
     }
 
     setCarregando(true);
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim().toLowerCase(),
-      password: senha,
-      options: {
-        data: { nome: nome.trim() },
-        emailRedirectTo: Linking.createURL('login'),
-      },
-    });
-    setCarregando(false);
-
-    if (error) {
+    try {
+      const resposta = await cadastrar({ nome, email, senha });
+      if (resposta?.needsConfirmation) {
+        Alert.alert(
+          'Confirme seu e-mail',
+          'Enviamos um link de confirmação para o seu e-mail.',
+          [{ text: 'OK', onPress: () => navigation.goBack() }]
+        );
+      }
+    } catch (error) {
       Alert.alert('Erro ao criar conta', error.message);
-      return;
-    }
-
-    if (!data.session) {
-      Alert.alert(
-        'Confirme seu e-mail',
-        'Enviamos um link de confirmaÃ§Ã£o para o seu e-mail.',
-        [{ text: 'OK', onPress: () => navigation.goBack() }]
-      );
+    } finally {
+      setCarregando(false);
     }
   };
 
@@ -104,7 +96,7 @@ function TelaCriarConta({ navigation }) {
         <Text style={styles.label}>Senha</Text>
         <TextInput
           style={styles.input}
-          placeholder="MÃ­nimo 8 caracteres"
+          placeholder="Mínimo 6 caracteres"
           placeholderTextColor={cores.textoSecundario}
           value={senha}
           onChangeText={setSenha}
@@ -138,14 +130,14 @@ function TelaCriarConta({ navigation }) {
             <MaterialCommunityIcons
               name="check"
               size={14}
-              color={cores.fundo}
+              color={cores.branco}
             />
           )}
         </View>
         <Text style={styles.termos_texto}>
           Aceito os{' '}
           <Text style={styles.termos_link}>
-            Termos de Uso e PolÃ­tica de Privacidade
+            Termos de Uso e Política de Privacidade
           </Text>
         </Text>
       </TouchableOpacity>
@@ -163,7 +155,7 @@ function TelaCriarConta({ navigation }) {
       </TouchableOpacity>
 
       <View style={styles.rodape}>
-        <Text style={styles.rodape_texto}>JÃ¡ tem conta?</Text>
+        <Text style={styles.rodape_texto}>Já tem conta?</Text>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Text style={styles.rodape_link}>Entrar</Text>
         </TouchableOpacity>
@@ -173,4 +165,3 @@ function TelaCriarConta({ navigation }) {
 }
 
 export default TelaCriarConta;
-

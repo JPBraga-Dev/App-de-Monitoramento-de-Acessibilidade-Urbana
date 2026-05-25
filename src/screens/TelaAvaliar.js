@@ -1,21 +1,44 @@
-import { useMemo, useState } from 'react';
-import { SafeAreaView, View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  SafeAreaView,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LOCAIS } from '../data/dadosAcessibilidade';
+import { cores } from '../theme/styles';
+import { usePlaces } from '../contexts/PlacesContext';
+import { normalizarLocal } from '../services/placesService';
 
-const GREEN = '#21B06B';
-const HEADER = '#1F7D4A';
-const BG = '#1F2329';
-const CARD = '#232930';
-const TXT = '#E8E8E8';
-const MUTED = '#A7AFB8';
-const STAR = '#F1B500';
+const CHECKLIST = [
+  { id: 'ramp', label: 'Rampa de acesso' },
+  { id: 'sidewalk', label: 'Calçada regular' },
+  { id: 'sound_signaling', label: 'Sinalização sonora' },
+  { id: 'tactile_floor', label: 'Piso tátil' },
+  { id: 'disabled_parking', label: 'Vaga para PCD' },
+  { id: 'elevator', label: 'Elevador/plataforma' },
+  { id: 'accessible_bathroom', label: 'Banheiro acessível' },
+];
+
+const CHECKS_INICIAIS = {
+  ramp: true,
+  sidewalk: false,
+  sound_signaling: false,
+  tactile_floor: true,
+  disabled_parking: true,
+  elevator: false,
+  accessible_bathroom: false,
+};
 
 function Linha({ id, label, checks, setChecks }) {
   return (
     <TouchableOpacity style={s.checkRow} onPress={() => setChecks((p) => ({ ...p, [id]: !p[id] }))} activeOpacity={0.9}>
       <View style={[s.checkBox, checks[id] && s.checkBoxOn]}>
-        {checks[id] ? <Ionicons name="checkmark" size={13} color="#fff" /> : null}
+        {checks[id] ? <Ionicons name="checkmark" size={13} color={cores.branco} /> : null}
       </View>
       <Text style={s.checkText}>{label}</Text>
     </TouchableOpacity>
@@ -23,81 +46,134 @@ function Linha({ id, label, checks, setChecks }) {
 }
 
 function TelaAvaliar({ navigation, route }) {
-  const localInicial = route?.params?.localNome;
-  const localInicialObj = LOCAIS.find((l) => l.nome === localInicial) ?? LOCAIS[0];
-  const [localSelecionadoId, setLocalSelecionadoId] = useState(localInicialObj.id);
+  const { locais, carregando: carregandoLocais, carregarLocais, criarAvaliacao } = usePlaces();
+  const localParam = useMemo(() => normalizarLocal(route?.params?.local), [route?.params?.local]);
+  const localIdParam = route?.params?.localId ?? localParam?.id;
+  const [localSelecionadoId, setLocalSelecionadoId] = useState(localIdParam ?? null);
   const [notaGeral, setNotaGeral] = useState(4);
-  const [checks, setChecks] = useState({
-    rampa: true,
-    calcada: false,
-    sinalizacao: false,
-    piso: true,
-    vaga: true,
-    elevador: true,
-    banheiro: true,
-  });
+  const [checks, setChecks] = useState(CHECKS_INICIAIS);
+  const [comentario, setComentario] = useState('');
+  const [erro, setErro] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    if (localIdParam) setLocalSelecionadoId(localIdParam);
+  }, [localIdParam, route?.params?.refresh]);
+
+  useEffect(() => {
+    if (!locais.length) carregarLocais().catch((error) => setErro(error.message));
+  }, [carregarLocais, locais.length]);
+
+  const locaisDisponiveis = useMemo(() => {
+    const todos = localParam ? [localParam, ...locais] : locais;
+    const vistos = new Set();
+    return todos.filter((local) => {
+      if (!local?.id || vistos.has(String(local.id))) return false;
+      vistos.add(String(local.id));
+      return true;
+    });
+  }, [localParam, locais]);
 
   const localSelecionado = useMemo(
-    () => LOCAIS.find((l) => l.id === localSelecionadoId) ?? LOCAIS[0],
-    [localSelecionadoId]
+    () => locaisDisponiveis.find((local) => String(local.id) === String(localSelecionadoId)) ?? locaisDisponiveis[0],
+    [localSelecionadoId, locaisDisponiveis]
   );
-  const totalMarcados = useMemo(() => Object.values(checks).filter(Boolean).length, [checks]);
-  const localNome = localSelecionado.nome;
-  const localEndereco = `${localSelecionado.tipo} - ${localSelecionado.bairro}`;
 
-  const salvar = () => {
-    Alert.alert('Avaliacao salva', `${localNome}\nCriterios atendidos: ${totalMarcados}/7\nNota: ${notaGeral}/5`);
+  useEffect(() => {
+    if (!localSelecionadoId && localSelecionado?.id) setLocalSelecionadoId(localSelecionado.id);
+  }, [localSelecionado?.id, localSelecionadoId]);
+
+  const totalMarcados = useMemo(() => Object.values(checks).filter(Boolean).length, [checks]);
+
+  const salvar = async () => {
+    if (!localSelecionado?.id) {
+      setErro('Selecione um local para avaliar.');
+      return;
+    }
+
+    setErro(null);
+    setSalvando(true);
+    try {
+      await criarAvaliacao(localSelecionado.id, {
+        rating: notaGeral,
+        comment: comentario.trim() || null,
+        checklist: checks,
+      });
+      navigation.navigate('Ranking', { refresh: Date.now(), localId: localSelecionado.id });
+    } catch (error) {
+      setErro(error.message);
+    } finally {
+      setSalvando(false);
+    }
   };
 
   return (
     <SafeAreaView style={s.screen}>
       <View style={s.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={20} color="#fff" />
+          <Ionicons name="arrow-back" size={20} color={cores.branco} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>Avaliacao de Acessibilidade</Text>
+        <Text style={s.headerTitle}>Avaliação de Acessibilidade</Text>
       </View>
 
-      <ScrollView contentContainerStyle={s.content}>
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <Text style={s.block}>Selecionar local</Text>
+        {carregandoLocais && !locaisDisponiveis.length ? <ActivityIndicator color={cores.primaria} style={{ marginTop: 12 }} /> : null}
         <View style={s.locaisWrap}>
-          {LOCAIS.map((local) => (
+          {locaisDisponiveis.map((local) => (
             <TouchableOpacity
               key={local.id}
               onPress={() => setLocalSelecionadoId(local.id)}
-              style={[s.localChip, localSelecionadoId === local.id && s.localChipAtivo]}>
-              <Text style={[s.localChipTexto, localSelecionadoId === local.id && s.localChipTextoAtivo]} numberOfLines={1}>
+              style={[s.localChip, String(localSelecionado?.id) === String(local.id) && s.localChipAtivo]}>
+              <Text style={[s.localChipTexto, String(localSelecionado?.id) === String(local.id) && s.localChipTextoAtivo]} numberOfLines={1}>
                 {local.nome}
               </Text>
+              <Text style={s.localChipSub} numberOfLines={1}>{local.tipo} - {local.bairro}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        <Text style={s.placeTitle}>{localNome}</Text>
-        <Text style={s.placeSub}>{localEndereco}</Text>
+        {!locaisDisponiveis.length && !carregandoLocais ? (
+          <Text style={s.emptyText}>Nenhum local cadastrado ainda. Cadastre um local antes de avaliar.</Text>
+        ) : null}
 
-        <Text style={s.block}>Checklist de Criterios</Text>
-        <Linha id="rampa" label="Rampa de acesso" checks={checks} setChecks={setChecks} />
-        <Linha id="calcada" label="Calcada regular" checks={checks} setChecks={setChecks} />
-        <Linha id="sinalizacao" label="Sinalizacao sonora" checks={checks} setChecks={setChecks} />
-        <Linha id="piso" label="Piso tatil" checks={checks} setChecks={setChecks} />
-        <Linha id="vaga" label="Vaga para deficiente" checks={checks} setChecks={setChecks} />
-        <Linha id="elevador" label="Elevador/plataforma" checks={checks} setChecks={setChecks} />
-        <Linha id="banheiro" label="Banheiro acessivel" checks={checks} setChecks={setChecks} />
+        {localSelecionado ? (
+          <>
+            <Text style={s.placeTitle}>{localSelecionado.nome}</Text>
+            <Text style={s.placeSub}>{localSelecionado.endereco || `${localSelecionado.tipo} - ${localSelecionado.bairro}`}</Text>
+          </>
+        ) : null}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-          <Text style={{ fontWeight: '700', fontSize: 14, marginRight: 8, color: TXT }}>Nota geral:</Text>
+        <Text style={s.block}>Checklist de critérios</Text>
+        {CHECKLIST.map((item) => (
+          <Linha key={item.id} id={item.id} label={item.label} checks={checks} setChecks={setChecks} />
+        ))}
+
+        <View style={s.starsRow}>
+          <Text style={s.starsLabel}>Nota geral:</Text>
           {[1, 2, 3, 4, 5].map((n) => (
             <TouchableOpacity key={n} onPress={() => setNotaGeral(n)}>
-              <Ionicons name="star" size={18} color={n <= notaGeral ? STAR : '#A8A8A8'} style={{ marginRight: 3 }} />
+              <Ionicons name="star" size={22} color={n <= notaGeral ? cores.estrela : cores.textoSecundario} style={{ marginRight: 3 }} />
             </TouchableOpacity>
           ))}
         </View>
 
-        <Text style={{ marginTop: 8, color: MUTED }}>{`Criterios atendidos: ${totalMarcados} de 7`}</Text>
+        <Text style={s.summary}>{`Critérios atendidos: ${totalMarcados} de ${CHECKLIST.length}`}</Text>
 
-        <TouchableOpacity style={s.btn} onPress={salvar}>
-          <Text style={s.btnTxt}>SALVAR AVALIACAO</Text>
+        <Text style={s.block}>Comentário</Text>
+        <TextInput
+          value={comentario}
+          onChangeText={setComentario}
+          style={[s.input, s.textArea]}
+          placeholder="Conte algo útil sobre a acessibilidade do local"
+          placeholderTextColor={cores.textoSecundario}
+          multiline
+        />
+
+        {erro ? <Text style={s.erro}>{erro}</Text> : null}
+
+        <TouchableOpacity style={[s.btn, (salvando || !localSelecionado) && s.btnDisabled]} onPress={salvar} disabled={salvando || !localSelecionado}>
+          {salvando ? <ActivityIndicator color={cores.branco} /> : <Text style={s.btnTxt}>SALVAR AVALIAÇÃO</Text>}
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -105,45 +181,55 @@ function TelaAvaliar({ navigation, route }) {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: BG },
-  header: { height: 84, backgroundColor: HEADER, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
-  headerTitle: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  screen: { flex: 1, backgroundColor: cores.fundo },
+  header: { height: 84, backgroundColor: cores.primariaEscura, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
+  headerTitle: { color: cores.branco, fontSize: 16, fontWeight: '700' },
   content: { padding: 16, paddingBottom: 24 },
-  placeTitle: { fontSize: 17, fontWeight: '700', color: TXT, marginTop: 10 },
-  placeSub: { color: MUTED, marginTop: 2, fontSize: 13 },
-  block: { marginTop: 16, color: TXT, fontSize: 18, fontWeight: '700' },
+  placeTitle: { fontSize: 17, fontWeight: '700', color: cores.texto, marginTop: 14 },
+  placeSub: { color: cores.textoSecundario, marginTop: 2, fontSize: 13 },
+  block: { marginTop: 16, color: cores.texto, fontSize: 18, fontWeight: '700' },
   locaisWrap: { marginTop: 8, gap: 8 },
   localChip: {
     borderWidth: 1,
-    borderColor: '#3E4650',
-    backgroundColor: CARD,
+    borderColor: cores.bordaSuave,
+    backgroundColor: cores.superficie,
     borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 12,
   },
   localChipAtivo: {
-    borderColor: GREEN,
-    backgroundColor: '#1E3B2F',
+    borderColor: cores.primaria,
+    backgroundColor: cores.superficieAtiva,
   },
-  localChipTexto: { color: TXT, fontSize: 13, fontWeight: '600' },
-  localChipTextoAtivo: { color: '#D1FAE5' },
+  localChipTexto: { color: cores.texto, fontSize: 13, fontWeight: '700' },
+  localChipTextoAtivo: { color: cores.branco },
+  localChipSub: { color: cores.textoSecundario, marginTop: 2, fontSize: 12 },
+  emptyText: { color: cores.textoSecundario, marginTop: 10, lineHeight: 20 },
   checkRow: {
-    height: 42,
+    minHeight: 42,
     borderWidth: 1,
-    borderColor: '#3E4650',
+    borderColor: cores.bordaSuave,
     borderRadius: 12,
-    backgroundColor: CARD,
+    backgroundColor: cores.superficie,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
+    paddingVertical: 8,
     marginTop: 7,
     gap: 8,
   },
-  checkBox: { width: 18, height: 18, borderRadius: 5, borderWidth: 1, borderColor: '#677280', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  checkBoxOn: { backgroundColor: GREEN, borderColor: GREEN },
-  checkText: { flex: 1, color: TXT, fontSize: 15 },
-  btn: { marginTop: 24, height: 54, borderRadius: 14, backgroundColor: '#1F8D57', alignItems: 'center', justifyContent: 'center' },
-  btnTxt: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  checkBox: { width: 18, height: 18, borderRadius: 5, borderWidth: 1, borderColor: cores.borda, alignItems: 'center', justifyContent: 'center', backgroundColor: cores.superficieElevada },
+  checkBoxOn: { backgroundColor: cores.primaria, borderColor: cores.primaria },
+  checkText: { flex: 1, color: cores.texto, fontSize: 15 },
+  starsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
+  starsLabel: { fontWeight: '700', fontSize: 14, marginRight: 8, color: cores.texto },
+  summary: { marginTop: 8, color: cores.textoSecundario },
+  input: { minHeight: 42, borderWidth: 1, borderColor: cores.borda, borderRadius: 10, backgroundColor: cores.superficie, paddingHorizontal: 10, paddingVertical: 10, color: cores.texto },
+  textArea: { minHeight: 88, textAlignVertical: 'top' },
+  erro: { color: cores.critico, marginTop: 14, lineHeight: 20 },
+  btn: { marginTop: 24, height: 54, borderRadius: 14, backgroundColor: cores.primariaPressionada, alignItems: 'center', justifyContent: 'center' },
+  btnDisabled: { opacity: 0.65 },
+  btnTxt: { color: cores.branco, fontSize: 17, fontWeight: '700' },
 });
 
 export default TelaAvaliar;

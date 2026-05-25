@@ -1,29 +1,28 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Text, View, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import styles, { cores } from '../theme/styles';
-import { supabase } from '../services/supabase';
+import { useAuth } from '../contexts/AuthContext';
 
 function TelaLogin({ navigation }) {
+  const { entrar } = useAuth();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [carregando, setCarregando] = useState(false);
 
   const handleLogin = async () => {
     if (!email || !senha) {
-      Alert.alert('AtenÃ§Ã£o', 'Preencha e-mail e senha para continuar.');
+      Alert.alert('Atenção', 'Preencha e-mail e senha para continuar.');
       return;
     }
 
     setCarregando(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
-      password: senha,
-    });
-    setCarregando(false);
-
-    if (error) {
+    try {
+      await entrar(email, senha);
+    } catch (error) {
       Alert.alert('Erro ao entrar', error.message);
+    } finally {
+      setCarregando(false);
     }
   };
 
@@ -33,7 +32,7 @@ function TelaLogin({ navigation }) {
         <MaterialCommunityIcons
           name="wheelchair-accessibility"
           size={56}
-          color={cores.fundo}
+          color={cores.branco}
         />
       </View>
       <Text style={styles.logo_titulo}>Acesse Cidade</Text>
@@ -84,7 +83,7 @@ function TelaLogin({ navigation }) {
       </TouchableOpacity>
 
       <View style={styles.rodape}>
-        <Text style={styles.rodape_texto}>NÃ£o tem conta?</Text>
+        <Text style={styles.rodape_texto}>Não tem conta?</Text>
         <TouchableOpacity onPress={() => navigation.navigate('CriarConta')}>
           <Text style={styles.rodape_link}>Cadastre-se</Text>
         </TouchableOpacity>
@@ -94,4 +93,3 @@ function TelaLogin({ navigation }) {
 }
 
 export default TelaLogin;
-
