@@ -25,11 +25,11 @@ const CHECKLIST = [
 ];
 
 const CHECKS_INICIAIS = {
-  ramp: true,
+  ramp: false,
   sidewalk: false,
   sound_signaling: false,
-  tactile_floor: true,
-  disabled_parking: true,
+  tactile_floor: false,
+  disabled_parking: false,
   elevator: false,
   accessible_bathroom: false,
 };
@@ -75,13 +75,9 @@ function TelaAvaliar({ navigation, route }) {
   }, [localParam, locais]);
 
   const localSelecionado = useMemo(
-    () => locaisDisponiveis.find((local) => String(local.id) === String(localSelecionadoId)) ?? locaisDisponiveis[0],
+    () => locaisDisponiveis.find((local) => String(local.id) === String(localSelecionadoId)) ?? null,
     [localSelecionadoId, locaisDisponiveis]
   );
-
-  useEffect(() => {
-    if (!localSelecionadoId && localSelecionado?.id) setLocalSelecionadoId(localSelecionado.id);
-  }, [localSelecionado?.id, localSelecionadoId]);
 
   const totalMarcados = useMemo(() => Object.values(checks).filter(Boolean).length, [checks]);
 
@@ -119,62 +115,79 @@ function TelaAvaliar({ navigation, route }) {
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <Text style={s.block}>Selecionar local</Text>
         {carregandoLocais && !locaisDisponiveis.length ? <ActivityIndicator color={cores.primaria} style={{ marginTop: 12 }} /> : null}
-        <View style={s.locaisWrap}>
-          {locaisDisponiveis.map((local) => (
-            <TouchableOpacity
-              key={local.id}
-              onPress={() => setLocalSelecionadoId(local.id)}
-              style={[s.localChip, String(localSelecionado?.id) === String(local.id) && s.localChipAtivo]}>
-              <Text style={[s.localChipTexto, String(localSelecionado?.id) === String(local.id) && s.localChipTextoAtivo]} numberOfLines={1}>
-                {local.nome}
-              </Text>
-              <Text style={s.localChipSub} numberOfLines={1}>{local.tipo} - {local.bairro}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+
+        {locaisDisponiveis.length ? (
+          <View style={s.locaisWrap}>
+            {locaisDisponiveis.map((local) => (
+              <TouchableOpacity
+                key={local.id}
+                onPress={() => setLocalSelecionadoId(local.id)}
+                style={[s.localChip, String(localSelecionado?.id) === String(local.id) && s.localChipAtivo]}>
+                <Text style={[s.localChipTexto, String(localSelecionado?.id) === String(local.id) && s.localChipTextoAtivo]} numberOfLines={1}>
+                  {local.nome}
+                </Text>
+                <Text style={s.localChipSub} numberOfLines={1}>{local.tipo} - {local.bairro}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
 
         {!locaisDisponiveis.length && !carregandoLocais ? (
-          <Text style={s.emptyText}>Nenhum local cadastrado ainda. Cadastre um local antes de avaliar.</Text>
+          <View style={s.emptyState}>
+            <Ionicons name="map-outline" size={38} color={cores.primaria} />
+            <Text style={s.emptyTitle}>Nenhum local para avaliar</Text>
+            <Text style={s.emptyText}>Cadastre ou busque um local antes de preencher os critérios de acessibilidade.</Text>
+            <View style={s.emptyActions}>
+              <TouchableOpacity style={s.emptyBtn} onPress={() => navigation.navigate('CadastroLocal')}>
+                <Ionicons name="add-circle-outline" size={18} color={cores.branco} />
+                <Text style={s.emptyBtnText}>Cadastrar local</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={s.emptyBtnGhost} onPress={() => navigation.navigate('Buscar')}>
+                <Ionicons name="search-outline" size={18} color={cores.primaria} />
+                <Text style={s.emptyBtnGhostText}>Buscar local</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         ) : null}
 
         {localSelecionado ? (
           <>
             <Text style={s.placeTitle}>{localSelecionado.nome}</Text>
             <Text style={s.placeSub}>{localSelecionado.endereco || `${localSelecionado.tipo} - ${localSelecionado.bairro}`}</Text>
-          </>
-        ) : null}
 
-        <Text style={s.block}>Checklist de critérios</Text>
-        {CHECKLIST.map((item) => (
-          <Linha key={item.id} id={item.id} label={item.label} checks={checks} setChecks={setChecks} />
-        ))}
+            <Text style={s.block}>Checklist de critérios</Text>
+            {CHECKLIST.map((item) => (
+              <Linha key={item.id} id={item.id} label={item.label} checks={checks} setChecks={setChecks} />
+            ))}
 
-        <View style={s.starsRow}>
-          <Text style={s.starsLabel}>Nota geral:</Text>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <TouchableOpacity key={n} onPress={() => setNotaGeral(n)}>
-              <Ionicons name="star" size={22} color={n <= notaGeral ? cores.estrela : cores.textoSecundario} style={{ marginRight: 3 }} />
+            <View style={s.starsRow}>
+              <Text style={s.starsLabel}>Nota geral:</Text>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <TouchableOpacity key={n} onPress={() => setNotaGeral(n)}>
+                  <Ionicons name="star" size={22} color={n <= notaGeral ? cores.estrela : cores.textoSecundario} style={{ marginRight: 3 }} />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={s.summary}>{`Critérios atendidos: ${totalMarcados} de ${CHECKLIST.length}`}</Text>
+
+            <Text style={s.block}>Comentário</Text>
+            <TextInput
+              value={comentario}
+              onChangeText={setComentario}
+              style={[s.input, s.textArea]}
+              placeholder="Conte algo útil sobre a acessibilidade do local"
+              placeholderTextColor={cores.textoSecundario}
+              multiline
+            />
+
+            {erro ? <Text style={s.erro}>{erro}</Text> : null}
+
+            <TouchableOpacity style={[s.btn, salvando && s.btnDisabled]} onPress={salvar} disabled={salvando}>
+              {salvando ? <ActivityIndicator color={cores.branco} /> : <Text style={s.btnTxt}>SALVAR AVALIAÇÃO</Text>}
             </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={s.summary}>{`Critérios atendidos: ${totalMarcados} de ${CHECKLIST.length}`}</Text>
-
-        <Text style={s.block}>Comentário</Text>
-        <TextInput
-          value={comentario}
-          onChangeText={setComentario}
-          style={[s.input, s.textArea]}
-          placeholder="Conte algo útil sobre a acessibilidade do local"
-          placeholderTextColor={cores.textoSecundario}
-          multiline
-        />
-
-        {erro ? <Text style={s.erro}>{erro}</Text> : null}
-
-        <TouchableOpacity style={[s.btn, (salvando || !localSelecionado) && s.btnDisabled]} onPress={salvar} disabled={salvando || !localSelecionado}>
-          {salvando ? <ActivityIndicator color={cores.branco} /> : <Text style={s.btnTxt}>SALVAR AVALIAÇÃO</Text>}
-        </TouchableOpacity>
+          </>
+        ) : erro ? <Text style={s.erro}>{erro}</Text> : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -204,7 +217,39 @@ const s = StyleSheet.create({
   localChipTexto: { color: cores.texto, fontSize: 13, fontWeight: '700' },
   localChipTextoAtivo: { color: cores.branco },
   localChipSub: { color: cores.textoSecundario, marginTop: 2, fontSize: 12 },
-  emptyText: { color: cores.textoSecundario, marginTop: 10, lineHeight: 20 },
+  emptyState: {
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: cores.bordaSuave,
+    borderRadius: 12,
+    backgroundColor: cores.superficie,
+    padding: 16,
+    alignItems: 'center',
+  },
+  emptyTitle: { color: cores.texto, fontSize: 17, fontWeight: '800', marginTop: 10 },
+  emptyText: { color: cores.textoSecundario, marginTop: 8, lineHeight: 20, textAlign: 'center' },
+  emptyActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16, justifyContent: 'center' },
+  emptyBtn: {
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: cores.primaria,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyBtnText: { color: cores.branco, fontWeight: '800' },
+  emptyBtnGhost: {
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: cores.primaria,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyBtnGhostText: { color: cores.primaria, fontWeight: '800' },
   checkRow: {
     minHeight: 42,
     borderWidth: 1,

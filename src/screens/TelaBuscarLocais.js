@@ -11,6 +11,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 import { cores } from '../theme/styles';
 import { usePlaces } from '../contexts/PlacesContext';
 
@@ -30,6 +31,13 @@ const CRITERIOS = [
   { label: 'Sinalização', value: 'sound_signaling' },
   { label: 'Elevador', value: 'elevator' },
 ];
+const MAP_PROVIDER = PROVIDER_DEFAULT;
+const REGIAO_FORTALEZA = {
+  latitude: -3.7319,
+  longitude: -38.5267,
+  latitudeDelta: 0.08,
+  longitudeDelta: 0.08,
+};
 
 function Chip({ label, active, onPress }) {
   return (
@@ -42,6 +50,7 @@ function Chip({ label, active, onPress }) {
 function TelaBuscarLocais({ navigation }) {
   const { locais, carregando, erro, carregarLocais, buscarLocais } = usePlaces();
   const [resultados, setResultados] = useState([]);
+  const [localMapa, setLocalMapa] = useState(null);
   const [filtros, setFiltros] = useState({
     busca: '',
     tipo: 'Todos',
@@ -58,7 +67,16 @@ function TelaBuscarLocais({ navigation }) {
 
   useEffect(() => {
     setResultados(locais);
+    setLocalMapa(null);
   }, [locais]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      aplicarFiltros();
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [filtros]);
 
   const aplicarFiltros = async () => {
     try {
@@ -70,12 +88,17 @@ function TelaBuscarLocais({ navigation }) {
         criterion: filtros.criterio,
       });
       setResultados(filtrados);
+      setLocalMapa(null);
     } catch {
-      // O erro já é exposto pelo contexto abaixo.
+      // O erro ja e exposto pelo contexto abaixo.
     }
   };
 
   const total = useMemo(() => resultados.length, [resultados]);
+  const resultadosComMapa = useMemo(
+    () => resultados.filter((local) => local.latitude != null && local.longitude != null),
+    [resultados]
+  );
 
   const mostrarDetalhes = (local) => {
     Alert.alert(
@@ -151,6 +174,33 @@ function TelaBuscarLocais({ navigation }) {
         {carregando && !resultados.length ? <ActivityIndicator color={cores.primaria} style={{ marginTop: 16 }} /> : null}
         {!carregando && !resultados.length ? <Text style={s.emptyText}>Nenhum local encontrado com os filtros atuais.</Text> : null}
 
+        {resultadosComMapa.length ? (
+          <View style={s.mapBox}>
+            <MapView provider={MAP_PROVIDER} style={s.map} initialRegion={REGIAO_FORTALEZA}>
+              {resultadosComMapa.map((local) => (
+                <Marker
+                  key={String(local.id)}
+                  coordinate={{ latitude: local.latitude, longitude: local.longitude }}
+                  title={local.nome}
+                  description={local.endereco}
+                  onPress={() => setLocalMapa(local)}
+                />
+              ))}
+            </MapView>
+            {localMapa ? (
+              <View style={s.mapSelected}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.mapSelectedTitle} numberOfLines={1}>{localMapa.nome}</Text>
+                  <Text style={s.mapSelectedSub} numberOfLines={1}>{localMapa.endereco}</Text>
+                </View>
+                <TouchableOpacity style={s.mapSelectedBtn} onPress={() => navigation.navigate('Mapa', { focusLocalId: localMapa.id, local: localMapa })}>
+                  <Text style={s.mapSelectedBtnText}>Abrir</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
         {resultados.map((local) => (
           <View key={local.id} style={s.resultCard}>
             <View style={{ flex: 1 }}>
@@ -205,6 +255,36 @@ const s = StyleSheet.create({
   erro: { color: cores.critico, marginTop: 14, lineHeight: 20 },
   resultTitle: { marginTop: 24, color: cores.texto, fontSize: 19, fontWeight: '800' },
   emptyText: { color: cores.textoSecundario, marginTop: 12, lineHeight: 20 },
+  mapBox: {
+    height: 230,
+    marginTop: 12,
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: cores.bordaSuave,
+    backgroundColor: cores.superficie,
+  },
+  map: { flex: 1 },
+  mapSelected: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 10,
+    minHeight: 52,
+    borderRadius: 10,
+    backgroundColor: cores.superficie,
+    borderWidth: 1,
+    borderColor: cores.bordaSuave,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  mapSelectedTitle: { color: cores.texto, fontSize: 13, fontWeight: '800' },
+  mapSelectedSub: { color: cores.textoSecundario, fontSize: 12, marginTop: 2 },
+  mapSelectedBtn: { backgroundColor: cores.primaria, borderRadius: 9, paddingVertical: 8, paddingHorizontal: 12 },
+  mapSelectedBtnText: { color: cores.branco, fontSize: 12, fontWeight: '800' },
   resultCard: {
     marginTop: 12,
     borderWidth: 1,

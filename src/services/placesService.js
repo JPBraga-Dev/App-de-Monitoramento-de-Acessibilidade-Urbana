@@ -39,6 +39,14 @@ function mapSupabaseError(error, fallback = 'Erro ao acessar o Supabase.') {
   return error.message ?? fallback;
 }
 
+function normalizarTexto(valor) {
+  return String(valor ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 async function getUsuarioAtualId() {
   const { data, error } = await supabase.auth.getUser();
   if (error) throw new Error(error.message);
@@ -139,7 +147,7 @@ async function enriquecerLocais(places) {
 }
 
 function filtrarNoCliente(locais, filtros = {}) {
-  const search = (filtros.search ?? filtros.busca ?? '').trim().toLowerCase();
+  const search = normalizarTexto(filtros.search ?? filtros.busca);
   const category = filtros.category ?? filtros.tipo;
   const region = filtros.region ?? filtros.bairro;
   const minRating = Number(filtros.min_rating ?? filtros.notaMinima ?? 0);
@@ -147,11 +155,11 @@ function filtrarNoCliente(locais, filtros = {}) {
 
   return locais.filter((local) => {
     if (search) {
-      const texto = `${local.nome} ${local.endereco} ${local.bairro}`.toLowerCase();
+      const texto = normalizarTexto(`${local.nome} ${local.endereco} ${local.bairro}`);
       if (!texto.includes(search)) return false;
     }
-    if (category && category !== 'Todos' && local.tipo !== category) return false;
-    if (region && region !== 'Todos' && local.bairro !== region) return false;
+    if (category && category !== 'Todos' && normalizarTexto(local.tipo) !== normalizarTexto(category)) return false;
+    if (region && region !== 'Todos' && normalizarTexto(local.bairro) !== normalizarTexto(region)) return false;
     if (minRating && local.nota < minRating) return false;
     if (criterion && Number(local.checklist_counts?.[criterion] ?? 0) <= 0) return false;
     return true;
@@ -187,15 +195,8 @@ export async function listarLocais(filtros = {}) {
     .select('*, regions(name)')
     .order('created_at', { ascending: false });
 
-  if (filtros.category && filtros.category !== 'Todos') {
-    query = query.eq('category', filtros.category);
-  }
   if (filtros.min_rating || filtros.notaMinima) {
     query = query.gte('avg_rating', Number(filtros.min_rating ?? filtros.notaMinima));
-  }
-  if (filtros.search || filtros.busca) {
-    const search = filtros.search ?? filtros.busca;
-    query = query.or(`name.ilike.%${search}%,address.ilike.%${search}%`);
   }
 
   const { data, error } = await query;

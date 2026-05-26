@@ -24,7 +24,13 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Permita que o Acessecidade use sua localização para registrar locais com coordenadas precisas."
+        }
+      ]
     ]
   }
 }
