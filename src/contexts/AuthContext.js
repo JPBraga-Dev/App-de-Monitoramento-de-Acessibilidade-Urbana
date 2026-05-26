@@ -47,6 +47,12 @@ export function AuthProvider({ children }) {
     });
 
     if (error) throw new Error(error.message);
+    if (!data.user?.email_confirmed_at && !data.user?.confirmed_at) {
+      await supabase.auth.signOut();
+      setSession(null);
+      throw new Error('Confirme seu e-mail antes de entrar no app.');
+    }
+
     setSession(data.session);
     return data.user;
   };
@@ -61,8 +67,13 @@ export function AuthProvider({ children }) {
     });
 
     if (error) throw new Error(error.message);
-    if (data.session) setSession(data.session);
-    return { user: data.user, needsConfirmation: !data.session };
+
+    if (data.session) {
+      await supabase.auth.signOut();
+      setSession(null);
+    }
+
+    return { user: data.user, needsConfirmation: true };
   };
 
   const sair = async () => {

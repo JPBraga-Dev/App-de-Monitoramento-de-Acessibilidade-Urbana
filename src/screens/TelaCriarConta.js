@@ -33,14 +33,12 @@ function TelaCriarConta({ navigation }) {
 
     setCarregando(true);
     try {
-      const resposta = await cadastrar({ nome, email, senha });
-      if (resposta?.needsConfirmation) {
-        Alert.alert(
-          'Confirme seu e-mail',
-          'Enviamos um link de confirmação para o seu e-mail.',
-          [{ text: 'OK', onPress: () => navigation.goBack() }]
-        );
-      }
+      await cadastrar({ nome, email, senha });
+      Alert.alert(
+        'Verifique seu e-mail',
+        'Sua conta foi criada, mas você precisa confirmar o e-mail antes de entrar no app.',
+        [{ text: 'OK', onPress: () => navigation.goBack() }]
+      );
     } catch (error) {
       Alert.alert('Erro ao criar conta', error.message);
     } finally {
