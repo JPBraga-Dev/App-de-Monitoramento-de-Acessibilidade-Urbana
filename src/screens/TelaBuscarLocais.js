@@ -16,7 +16,6 @@ import { cores } from '../theme/styles';
 import { usePlaces } from '../contexts/PlacesContext';
 
 const TIPOS = ['Todos', 'Rua', 'Prédio', 'Estabelecimento', 'Praça'];
-const REGIOES = ['Todos', 'Centro', 'Zona Sul', 'Zona Norte', 'Zona Leste'];
 const NOTAS = [
   { label: 'Todas', value: '' },
   { label: '1+', value: 1 },
@@ -99,6 +98,14 @@ function TelaBuscarLocais({ navigation }) {
     () => resultados.filter((local) => local.latitude != null && local.longitude != null),
     [resultados]
   );
+  const regioesDisponiveis = useMemo(() => {
+    const nomes = locais
+      .map((local) => String(local.bairro ?? '').trim())
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    return ['Todos', ...Array.from(new Set(nomes))];
+  }, [locais]);
 
   const mostrarDetalhes = (local) => {
     Alert.alert(
@@ -145,7 +152,7 @@ function TelaBuscarLocais({ navigation }) {
 
         <Text style={s.block}>Bairro / região</Text>
         <View style={s.row}>
-          {REGIOES.map((item) => (
+          {regioesDisponiveis.map((item) => (
             <Chip key={item} label={item} active={filtros.bairro === item} onPress={() => setFiltros((p) => ({ ...p, bairro: item }))} />
           ))}
         </View>

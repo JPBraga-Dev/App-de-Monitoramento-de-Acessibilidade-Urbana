@@ -2,12 +2,12 @@ import { supabase } from './supabase';
 
 const CHECKLIST_LABELS = {
   ramp: 'Rampa',
-  sidewalk: 'Calçada',
-  sound_signaling: 'Sinalização',
-  tactile_floor: 'Piso tátil',
+  sidewalk: 'Calcada',
+  sound_signaling: 'Sinalizacao',
+  tactile_floor: 'Piso tatil',
   disabled_parking: 'Vaga PCD',
   elevator: 'Elevador',
-  accessible_bathroom: 'Banheiro acessível',
+  accessible_bathroom: 'Banheiro acessivel',
 };
 
 const STATS_FIELDS = {
@@ -19,20 +19,6 @@ const STATS_FIELDS = {
   total_elevator: 'elevator',
   total_accessible_bathroom: 'accessible_bathroom',
 };
-
-function getRegionName(place) {
-  const region = Array.isArray(place.regions) ? place.regions[0] : place.regions;
-  return place.region_name ?? region?.name ?? place.bairro ?? 'Sem região';
-}
-
-function getCriteria(place) {
-  if (Array.isArray(place.criteria)) return place.criteria;
-  if (Array.isArray(place.criterios)) return place.criterios;
-
-  return Object.entries(place.checklist_counts ?? {})
-    .filter(([, total]) => Number(total) > 0)
-    .map(([key]) => CHECKLIST_LABELS[key] ?? key);
-}
 
 function mapSupabaseError(error, fallback = 'Erro ao acessar o Supabase.') {
   if (!error) return fallback;
@@ -47,10 +33,39 @@ function normalizarTexto(valor) {
     .trim();
 }
 
+function extrairRegiaoDoEndereco(place) {
+  const partesEndereco = String(place.address ?? place.endereco ?? '')
+    .split(',')
+    .map((parte) => parte.trim())
+    .filter(Boolean);
+
+  if (partesEndereco.length >= 3) {
+    const indiceFortaleza = partesEndereco.findIndex((parte) => normalizarTexto(parte).includes('fortaleza'));
+    if (indiceFortaleza > 0) return partesEndereco[indiceFortaleza - 1];
+    return partesEndereco[partesEndereco.length - 2];
+  }
+
+  return null;
+}
+
+function getRegionName(place) {
+  const region = Array.isArray(place.regions) ? place.regions[0] : place.regions;
+  return place.region_name ?? region?.name ?? place.bairro ?? extrairRegiaoDoEndereco(place) ?? 'Sem regiao';
+}
+
+function getCriteria(place) {
+  if (Array.isArray(place.criteria)) return place.criteria;
+  if (Array.isArray(place.criterios)) return place.criterios;
+
+  return Object.entries(place.checklist_counts ?? {})
+    .filter(([, total]) => Number(total) > 0)
+    .map(([key]) => CHECKLIST_LABELS[key] ?? key);
+}
+
 async function getUsuarioAtualId() {
   const { data, error } = await supabase.auth.getUser();
   if (error) throw new Error(error.message);
-  if (!data.user?.id) throw new Error('Usuário não autenticado.');
+  if (!data.user?.id) throw new Error('Usuario nao autenticado.');
   return data.user.id;
 }
 
@@ -138,8 +153,15 @@ async function enriquecerLocais(places) {
 
   return (places ?? []).map((place) => {
     const resumo = resumoPorLocal.get(place.id);
+    const avgRatingCalculada = resumo?.review_count
+      ? Number(resumo.rating_sum ?? 0) / Number(resumo.review_count)
+      : Number(place.avg_rating ?? place.avgRating ?? place.nota ?? 0);
+
     return normalizarLocal({
       ...place,
+      avg_rating: avgRatingCalculada,
+      avgRating: avgRatingCalculada,
+      nota: avgRatingCalculada,
       review_count: resumo?.review_count ?? 0,
       checklist_counts: resumo?.checklist_counts ?? {},
     });
@@ -224,7 +246,19 @@ export async function listarMapa(filtro = 'todos') {
 
 export async function criarLocal(payload) {
   const userId = await getUsuarioAtualId();
-  const regionId = await buscarOuCriarRegiao(payload.region_name);
+  let regionId = null;
+
+  try {
+    regionId = await buscarOuCriarRegiao(payload.region_name);
+  } catch (error) {
+    const mensagem = normalizarTexto(error.message);
+    const bloqueioRegiao =
+      mensagem.includes('row-level security') ||
+      mensagem.includes('policy') ||
+      mensagem.includes('regions');
+
+    if (!bloqueioRegiao) throw error;
+  }
 
   const { data, error } = await supabase
     .from('places')
@@ -242,7 +276,12 @@ export async function criarLocal(payload) {
 
   if (error) throw new Error(mapSupabaseError(error, 'Erro ao salvar local.'));
 
-  const [local] = await enriquecerLocais([data]);
+  const [local] = await enriquecerLocais([
+    {
+      ...data,
+      region_name: payload.region_name,
+    },
+  ]);
   return local;
 }
 

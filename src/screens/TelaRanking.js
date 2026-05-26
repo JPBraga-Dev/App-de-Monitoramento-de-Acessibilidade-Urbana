@@ -71,6 +71,7 @@ function TelaRanking({ navigation, route }) {
             <View style={{ flex: 1 }}>
               <Text style={s.rankName}>{r.nome}</Text>
               <Text style={s.rankType}>{r.tipo} - {r.bairro}</Text>
+              <Text style={s.rankRatingLabel}>{`Nota geral ${r.nota.toFixed(1)} / 5.0`}</Text>
               <Stars value={Math.round(r.nota)} />
               <TouchableOpacity style={s.avaliarBtn} onPress={() => navigation.navigate('Avaliar', { localId: r.id, local: r })}>
                 <Text style={s.avaliarText}>Avaliar</Text>
@@ -117,6 +118,7 @@ const s = StyleSheet.create({
   rankPos: { color: cores.texto, fontWeight: '700', fontSize: 15, width: 32, marginTop: 2 },
   rankName: { color: cores.texto, fontWeight: '700', fontSize: 16 },
   rankType: { color: cores.textoSecundario, fontSize: 12, marginTop: 1 },
+  rankRatingLabel: { color: cores.primaria, fontSize: 12, fontWeight: '700', marginTop: 6 },
   reviewCount: { color: cores.textoSecundario, fontSize: 11, marginTop: 4 },
   avaliarBtn: { marginTop: 10, alignSelf: 'flex-start', borderWidth: 1, borderColor: cores.primaria, borderRadius: 9, paddingVertical: 6, paddingHorizontal: 10 },
   avaliarText: { color: cores.primaria, fontWeight: '700', fontSize: 12 },

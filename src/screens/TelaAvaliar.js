@@ -168,6 +168,7 @@ function TelaAvaliar({ navigation, route }) {
                 </TouchableOpacity>
               ))}
             </View>
+            <Text style={s.ratingHelper}>{`Nota selecionada: ${notaGeral}/5`}</Text>
 
             <Text style={s.summary}>{`Critérios atendidos: ${totalMarcados} de ${CHECKLIST.length}`}</Text>
 
@@ -268,6 +269,7 @@ const s = StyleSheet.create({
   checkText: { flex: 1, color: cores.texto, fontSize: 15 },
   starsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
   starsLabel: { fontWeight: '700', fontSize: 14, marginRight: 8, color: cores.texto },
+  ratingHelper: { marginTop: 6, color: cores.primaria, fontWeight: '700' },
   summary: { marginTop: 8, color: cores.textoSecundario },
   input: { minHeight: 42, borderWidth: 1, borderColor: cores.borda, borderRadius: 10, backgroundColor: cores.superficie, paddingHorizontal: 10, paddingVertical: 10, color: cores.texto },
   textArea: { minHeight: 88, textAlignVertical: 'top' },

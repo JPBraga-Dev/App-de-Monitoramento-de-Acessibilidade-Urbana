@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -24,8 +24,9 @@ const LIMITES_FORTALEZA = {
   maxLng: -38.38,
 };
 
-const TIPOS = ['Praça', 'Prédio', 'Estabelecimento', 'Rua'];
+const TIPOS = ['Praca', 'Predio', 'Estabelecimento', 'Rua'];
 const MAP_PROVIDER = PROVIDER_DEFAULT;
+const TERMOS_VIA = ['rua', 'avenida', 'av', 'travessa', 'alameda', 'rodovia', 'praca', 'largo'];
 const REGIAO_FORTALEZA = {
   latitude: -3.7319,
   longitude: -38.5267,
@@ -40,6 +41,54 @@ function coordenadasDentroDeFortaleza(lat, lng) {
     lng >= LIMITES_FORTALEZA.minLng &&
     lng <= LIMITES_FORTALEZA.maxLng
   );
+}
+
+function extrairTitulo(displayName, fallbackName = '') {
+  const primeiro = String(displayName ?? '')
+    .split(',')
+    .map((parte) => parte.trim())
+    .filter(Boolean)[0];
+
+  return primeiro || fallbackName || '';
+}
+
+function ehBuscaEndereco(texto) {
+  const termo = String(texto ?? '').toLowerCase();
+  const temNumero = /\d/.test(termo);
+  const temVia = TERMOS_VIA.some((prefixo) => termo.includes(prefixo));
+  return temNumero || temVia;
+}
+
+function normalizarTextoBusca(valor) {
+  return String(valor ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extrairPartesEndereco(texto) {
+  const normalizado = normalizarTextoBusca(texto);
+  const matchNumeroFinal = normalizado.match(/^(.*?)(\d+[a-z]?)$/);
+  const matchNumeroInicio = normalizado.match(/^(\d+[a-z]?)\s+(.*)$/);
+
+  if (matchNumeroFinal) {
+    return {
+      rua: matchNumeroFinal[1].trim(),
+      numero: matchNumeroFinal[2].trim(),
+    };
+  }
+
+  if (matchNumeroInicio) {
+    return {
+      rua: matchNumeroInicio[2].trim(),
+      numero: matchNumeroInicio[1].trim(),
+    };
+  }
+
+  return { rua: normalizado, numero: '' };
 }
 
 function montarEndereco(info) {
@@ -62,6 +111,49 @@ function montarEndereco(info) {
     .join(', ');
 }
 
+function normalizarSugestaoNominatim(item, textoBusca) {
+  const address = item?.address ?? {};
+  const tituloEndereco = [address.road || address.pedestrian || address.footway, address.house_number]
+    .filter(Boolean)
+    .join(', ');
+  const nomePrincipal = ehBuscaEndereco(textoBusca)
+    ? tituloEndereco || extrairTitulo(item?.display_name, item?.name)
+    : extrairTitulo(item?.display_name, item?.name);
+
+  return {
+    id: String(item?.place_id ?? `${item?.lat}-${item?.lon}`),
+    nome: nomePrincipal,
+    endereco: montarEndereco({ displayName: item?.display_name, ...address }),
+    regiao: address.suburb || address.neighbourhood || address.city_district || address.city || 'Fortaleza',
+    latitude: Number(item?.lat),
+    longitude: Number(item?.lon),
+  };
+}
+
+function pontuarSugestaoEndereco(item, textoBusca) {
+  const { rua, numero } = extrairPartesEndereco(textoBusca);
+  const ruaNormalizada = normalizarTextoBusca(rua);
+  const nomeNormalizado = normalizarTextoBusca(item.nome);
+  const enderecoNormalizado = normalizarTextoBusca(item.endereco);
+  let score = 0;
+
+  if (ruaNormalizada && (nomeNormalizado.includes(ruaNormalizada) || enderecoNormalizado.includes(ruaNormalizada))) {
+    score += 10;
+  }
+
+  if (numero) {
+    const numeroRegex = new RegExp(`\\b${numero}\\b`);
+    if (numeroRegex.test(enderecoNormalizado) || numeroRegex.test(nomeNormalizado)) {
+      score += 20;
+    }
+  }
+
+  if (enderecoNormalizado.startsWith(ruaNormalizada)) score += 4;
+  if (nomeNormalizado === ruaNormalizada) score += 2;
+
+  return score;
+}
+
 function TelaCadastroLocal({ navigation }) {
   const { criarLocal } = usePlaces();
   const [tipo, setTipo] = useState('Estabelecimento');
@@ -76,6 +168,10 @@ function TelaCadastroLocal({ navigation }) {
   const [carregandoLocalizacao, setCarregandoLocalizacao] = useState(false);
   const [regiaoMapa, setRegiaoMapa] = useState(REGIAO_FORTALEZA);
   const [mapaAberto, setMapaAberto] = useState(false);
+  const [buscaPrincipal, setBuscaPrincipal] = useState('');
+  const [sugestoes, setSugestoes] = useState([]);
+  const [carregandoSugestoes, setCarregandoSugestoes] = useState(false);
+  const [mostrarSugestoes, setMostrarSugestoes] = useState(false);
 
   const buscarEnderecoOpenStreetMap = async (lat, lng) => {
     const params = new URLSearchParams({
@@ -111,7 +207,7 @@ function TelaCadastroLocal({ navigation }) {
       info = null;
     }
 
-    if (!info || (!info.street && !info.district)) {
+    if (!info || (!info.street && !info.district && !info.displayName)) {
       try {
         [info] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
       } catch {
@@ -124,7 +220,15 @@ function TelaCadastroLocal({ navigation }) {
     const enderecoEncontrado = montarEndereco(info);
     const bairroEncontrado = info.district || info.suburb || info.neighbourhood;
 
-    if (enderecoEncontrado) setEndereco(enderecoEncontrado);
+    if (enderecoEncontrado) {
+      setEndereco(enderecoEncontrado);
+      if (!buscaPrincipal.trim()) {
+        setBuscaPrincipal(enderecoEncontrado);
+      }
+      if (!nome.trim()) {
+        setNome(info.street || info.road || enderecoEncontrado);
+      }
+    }
     if (bairroEncontrado) setRegiao(bairroEncontrado);
   };
 
@@ -143,29 +247,117 @@ function TelaCadastroLocal({ navigation }) {
     }
   };
 
-  const confirmarCentroDoMapa = async () => {
-    const lat = regiaoMapa.latitude;
-    const lng = regiaoMapa.longitude;
-
-    if (!coordenadasDentroDeFortaleza(lat, lng)) {
-      setErro('Selecione um ponto dentro de Fortaleza.');
-      return;
-    }
-
-    setErro(null);
-    setCarregandoLocalizacao(true);
-    try {
-      await aplicarCoordenadas(lat, lng, true);
-      setMapaAberto(false);
-    } finally {
-      setCarregandoLocalizacao(false);
-    }
-  };
-
   const pedirPermissaoLocalizacao = async () => {
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status !== 'granted') {
-      throw new Error('Permita o acesso à localização para capturar as coordenadas do local.');
+      throw new Error('Permita o acesso a localizacao para capturar as coordenadas do local.');
+    }
+  };
+
+  const buscarSugestoesPorNome = async (texto) => {
+    const headers = {
+      Accept: 'application/json',
+      'User-Agent': 'AcessibilidadeUrbana/1.0',
+    };
+    const baseParams = {
+      format: 'jsonv2',
+      addressdetails: '1',
+      limit: '8',
+      countrycodes: 'br',
+      viewbox: '-38.65,-3.65,-38.38,-3.92',
+      bounded: '1',
+      dedupe: '1',
+    };
+    const consultas = [];
+
+    if (ehBuscaEndereco(texto)) {
+      const { rua, numero } = extrairPartesEndereco(texto);
+      const estruturada = new URLSearchParams(baseParams);
+      estruturada.set('street', numero ? `${rua} ${numero}`.trim() : rua);
+      estruturada.set('city', 'Fortaleza');
+      estruturada.set('state', 'Ceara');
+      estruturada.set('country', 'Brasil');
+      consultas.push(fetch(`https://nominatim.openstreetmap.org/search?${estruturada.toString()}`, { headers }));
+
+      const livre = new URLSearchParams(baseParams);
+      livre.set('q', `${texto}, Fortaleza, Ceara, Brasil`);
+      consultas.push(fetch(`https://nominatim.openstreetmap.org/search?${livre.toString()}`, { headers }));
+    } else {
+      const livre = new URLSearchParams(baseParams);
+      livre.set('q', `${texto}, Fortaleza, Ceara, Brasil`);
+      consultas.push(fetch(`https://nominatim.openstreetmap.org/search?${livre.toString()}`, { headers }));
+    }
+
+    const respostas = await Promise.all(consultas);
+    const jsons = await Promise.all(respostas.map((resposta) => resposta.json()));
+    const dados = jsons.flatMap((item) => (Array.isArray(item) ? item : []));
+    const vistos = new Set();
+
+    const normalizados = dados
+      .map((item) => normalizarSugestaoNominatim(item, texto))
+      .filter((item) => coordenadasDentroDeFortaleza(item.latitude, item.longitude))
+      .filter((item) => {
+        const chave = `${item.nome}|${item.endereco}|${item.regiao}`;
+        if (vistos.has(chave)) return false;
+        vistos.add(chave);
+        return true;
+      });
+
+    if (!ehBuscaEndereco(texto)) {
+      return normalizados;
+    }
+
+    return normalizados.sort((a, b) => pontuarSugestaoEndereco(b, texto) - pontuarSugestaoEndereco(a, texto));
+  };
+
+  useEffect(() => {
+    const termo = buscaPrincipal.trim();
+
+    if (termo.length < 3) {
+      setSugestoes([]);
+      setMostrarSugestoes(false);
+      setCarregandoSugestoes(false);
+      return undefined;
+    }
+
+    let ativo = true;
+    setCarregandoSugestoes(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const resultados = await buscarSugestoesPorNome(termo);
+        if (!ativo) return;
+        setSugestoes(resultados);
+        setMostrarSugestoes(true);
+      } catch {
+        if (!ativo) return;
+        setSugestoes([]);
+      } finally {
+        if (ativo) setCarregandoSugestoes(false);
+      }
+    }, 350);
+
+    return () => {
+      ativo = false;
+      clearTimeout(timer);
+    };
+  }, [buscaPrincipal]);
+
+  const selecionarSugestao = async (sugestao) => {
+    setErro(null);
+    setCarregandoLocalizacao(true);
+    setNome(sugestao.nome);
+    setBuscaPrincipal(sugestao.endereco || sugestao.nome);
+    setEndereco(sugestao.endereco);
+    setRegiao(sugestao.regiao);
+    setSugestoes([]);
+    setMostrarSugestoes(false);
+
+    try {
+      await aplicarCoordenadas(sugestao.latitude, sugestao.longitude, false);
+      setMapaAberto(true);
+    } finally {
+      setCarregandoLocalizacao(false);
     }
   };
 
@@ -182,74 +374,12 @@ function TelaCadastroLocal({ navigation }) {
       const lng = posicao.coords.longitude;
 
       if (!coordenadasDentroDeFortaleza(lat, lng)) {
-        throw new Error('A localização encontrada parece estar fora de Fortaleza.');
+        throw new Error('A localizacao encontrada parece estar fora de Fortaleza.');
       }
 
       await aplicarCoordenadas(lat, lng, true);
       setMapaAberto(true);
-      Alert.alert('Localização capturada', 'Endereço e coordenadas foram preenchidos automaticamente.');
-    } catch (error) {
-      setErro(error.message);
-    } finally {
-      setCarregandoLocalizacao(false);
-    }
-  };
-
-  const buscarCoordenadasOpenStreetMap = async (consulta) => {
-    const params = new URLSearchParams({
-      q: consulta,
-      format: 'json',
-      limit: '1',
-      countrycodes: 'br',
-      addressdetails: '1',
-      viewbox: '-38.65,-3.65,-38.38,-3.92',
-      bounded: '1',
-    });
-    const resposta = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'AcessibilidadeUrbana/1.0',
-      },
-    });
-    const dados = await resposta.json();
-    const primeiro = Array.isArray(dados) ? dados[0] : null;
-    if (!primeiro) return null;
-
-    return {
-      latitude: Number(primeiro.lat),
-      longitude: Number(primeiro.lon),
-    };
-  };
-
-  const buscarCoordenadasPorEndereco = async () => {
-    if (!endereco.trim()) {
-      setErro('Informe o endereço antes de buscar no mapa.');
-      return;
-    }
-
-    setCarregandoLocalizacao(true);
-    setErro(null);
-
-    try {
-      await pedirPermissaoLocalizacao();
-      const partesConsulta = [endereco.trim(), regiao.trim(), 'Fortaleza', 'Ceará', 'Brasil'].filter(Boolean);
-      let [resultado] = await Location.geocodeAsync(partesConsulta.join(', '));
-
-      if (!resultado) {
-        resultado = await buscarCoordenadasOpenStreetMap(partesConsulta.join(', '));
-      }
-
-      if (!resultado) {
-        throw new Error('Não encontramos esse endereço no mapa.');
-      }
-
-      if (!coordenadasDentroDeFortaleza(resultado.latitude, resultado.longitude)) {
-        throw new Error('O endereço encontrado parece estar fora de Fortaleza.');
-      }
-
-      await aplicarCoordenadas(resultado.latitude, resultado.longitude, true);
-      setMapaAberto(true);
-      Alert.alert('Local encontrado', 'Confira o ponto no mapa antes de avaliar o local.');
+      Alert.alert('Localizacao capturada', 'Endereco e coordenadas foram preenchidos automaticamente.');
     } catch (error) {
       setErro(error.message);
     } finally {
@@ -274,16 +404,35 @@ function TelaCadastroLocal({ navigation }) {
     }
   };
 
+  const confirmarCentroDoMapa = async () => {
+    const lat = regiaoMapa.latitude;
+    const lng = regiaoMapa.longitude;
+
+    if (!coordenadasDentroDeFortaleza(lat, lng)) {
+      setErro('Selecione um ponto dentro de Fortaleza.');
+      return;
+    }
+
+    setErro(null);
+    setCarregandoLocalizacao(true);
+    try {
+      await aplicarCoordenadas(lat, lng, true);
+      setMapaAberto(false);
+    } finally {
+      setCarregandoLocalizacao(false);
+    }
+  };
+
   const validar = () => {
     if (!nome.trim()) return 'Informe o nome do local.';
     if (!tipo.trim()) return 'Selecione o tipo do local.';
-    if (!endereco.trim()) return 'Escolha o ponto no mapa para preencher o endereço.';
-    if (!regiao.trim()) return 'Escolha o ponto no mapa para preencher o bairro ou região.';
-    if (!latitude.trim() || !longitude.trim()) return 'Use o GPS, busque o endereço ou ajuste o ponto no mapa.';
+    if (!endereco.trim()) return 'Escolha um local sugerido ou marque o ponto no mapa.';
+    if (!regiao.trim()) return 'Escolha um local sugerido ou marque o ponto no mapa.';
+    if (!latitude.trim() || !longitude.trim()) return 'Use a sugestao, o GPS ou o mapa para definir o ponto.';
 
     const lat = Number(latitude.replace(',', '.'));
     const lng = Number(longitude.replace(',', '.'));
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 'Coordenadas inválidas.';
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 'Coordenadas invalidas.';
     if (!coordenadasDentroDeFortaleza(lat, lng)) return 'As coordenadas precisam estar dentro de Fortaleza.';
 
     return null;
@@ -330,14 +479,34 @@ function TelaCadastroLocal({ navigation }) {
         <Text style={s.headerTitle}>Registrar Local</Text>
       </View>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <Text style={s.block}>Nome do local</Text>
-        <TextInput
-          value={nome}
-          onChangeText={setNome}
-          style={s.input}
-          placeholder="Ex: Praça da República"
-          placeholderTextColor={cores.textoSecundario}
-        />
+        <Text style={s.block}>Endereco ou nome do lugar</Text>
+        <View style={s.autocompleteWrap}>
+          <TextInput
+            value={buscaPrincipal}
+            onChangeText={(texto) => {
+              setBuscaPrincipal(texto);
+              setNome(texto);
+              setMostrarSugestoes(true);
+            }}
+            onFocus={() => {
+              if (sugestoes.length) setMostrarSugestoes(true);
+            }}
+            style={s.input}
+            placeholder="Ex: Iguatemi, Beira Mar ou Rua Leonardo Mota 303"
+            placeholderTextColor={cores.textoSecundario}
+          />
+          {carregandoSugestoes ? <ActivityIndicator color={cores.primaria} style={s.suggestionLoader} /> : null}
+          {mostrarSugestoes && sugestoes.length ? (
+            <View style={s.suggestionsList}>
+              {sugestoes.map((sugestao) => (
+                <TouchableOpacity key={sugestao.id} style={s.suggestionItem} onPress={() => selecionarSugestao(sugestao)}>
+                  <Text style={s.suggestionTitle} numberOfLines={1}>{sugestao.nome}</Text>
+                  <Text style={s.suggestionSub} numberOfLines={2}>{sugestao.endereco}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+        </View>
 
         <Text style={s.block}>Tipo do local</Text>
         <View style={s.typeRow}>
@@ -348,30 +517,14 @@ function TelaCadastroLocal({ navigation }) {
           ))}
         </View>
 
-        <Text style={s.block}>Endereço</Text>
-        <TextInput
-          value={endereco}
-          onChangeText={setEndereco}
-          style={s.input}
-          placeholder="Preenchido automaticamente pelo mapa"
-          placeholderTextColor={cores.textoSecundario}
-        />
-
-        <Text style={s.block}>Bairro / região</Text>
-        <TextInput
-          value={regiao}
-          onChangeText={setRegiao}
-          style={s.input}
-          placeholder="Preenchido automaticamente pelo mapa"
-          placeholderTextColor={cores.textoSecundario}
-        />
-
         <View style={s.geoBox}>
           <View style={{ flex: 1 }}>
-            <Text style={s.geoLabel}>Localização do ponto</Text>
+            <Text style={s.geoLabel}>Localizacao do ponto</Text>
             <Text style={s.geoValue}>
-              {latitude && longitude ? 'Coordenadas capturadas automaticamente' : 'Ainda não definida'}
+              {latitude && longitude ? 'Coordenadas capturadas automaticamente' : 'Ainda nao definida'}
             </Text>
+            {endereco ? <Text style={s.geoSub}>{endereco}</Text> : null}
+            {regiao ? <Text style={s.geoSub}>{regiao}</Text> : null}
           </View>
           {carregandoLocalizacao ? <ActivityIndicator color={cores.primaria} /> : null}
         </View>
@@ -384,18 +537,6 @@ function TelaCadastroLocal({ navigation }) {
             activeOpacity={0.85}>
             <Ionicons name="locate-outline" size={18} color={cores.branco} />
             <Text style={s.locationBtnText}>Usar GPS</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[s.locationBtnGhost, carregandoLocalizacao && s.btnDisabled]}
-            onPress={buscarCoordenadasPorEndereco}
-            disabled={carregandoLocalizacao}
-            activeOpacity={0.85}>
-            <Ionicons name="search-outline" size={18} color={cores.primaria} />
-            <Text style={s.locationBtnGhostText}>Buscar endereço</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={s.locationBtnGhost} onPress={() => setMapaAberto(true)} activeOpacity={0.85}>
-            <Ionicons name="map-outline" size={18} color={cores.primaria} />
-            <Text style={s.locationBtnGhostText}>Marcar no mapa</Text>
           </TouchableOpacity>
         </View>
 
@@ -420,11 +561,11 @@ function TelaCadastroLocal({ navigation }) {
           </MapView>
           <View pointerEvents="none" style={s.mapHint}>
             <Ionicons name="map-outline" size={14} color={cores.branco} />
-            <Text style={s.mapHintText}>Toque para abrir o mapa e marcar o ponto</Text>
+            <Text style={s.mapHintText}>Toque para ajustar o ponto no mapa</Text>
           </View>
         </TouchableOpacity>
 
-        <Text style={s.block}>Observações iniciais</Text>
+        <Text style={s.block}>Observacoes iniciais</Text>
         <TextInput
           value={obs}
           onChangeText={setObs}
@@ -477,7 +618,7 @@ function TelaCadastroLocal({ navigation }) {
             <Ionicons name="location-sharp" size={42} color={cores.critico} />
           </View>
           <View style={s.modalHint}>
-            <Text style={s.modalHintText}>Toque no mapa ou arraste o marcador. Endereço, bairro e coordenadas serão preenchidos automaticamente.</Text>
+            <Text style={s.modalHintText}>Centralize o local no pino vermelho e toque em OK. O endereco sera atualizado automaticamente.</Text>
           </View>
         </SafeAreaView>
       </Modal>
@@ -491,7 +632,34 @@ const s = StyleSheet.create({
   headerTitle: { color: cores.branco, fontSize: 16, fontWeight: '700' },
   content: { padding: 16, paddingBottom: 24 },
   block: { marginTop: 16, color: cores.texto, fontSize: 18, fontWeight: '700' },
-  input: { minHeight: 42, borderWidth: 1, borderColor: cores.borda, borderRadius: 10, backgroundColor: cores.superficie, paddingHorizontal: 10, paddingVertical: 10, color: cores.texto },
+  input: {
+    minHeight: 42,
+    borderWidth: 1,
+    borderColor: cores.borda,
+    borderRadius: 10,
+    backgroundColor: cores.superficie,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    color: cores.texto,
+  },
+  autocompleteWrap: { position: 'relative', zIndex: 10 },
+  suggestionLoader: { position: 'absolute', right: 14, top: 12 },
+  suggestionsList: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: cores.bordaSuave,
+    borderRadius: 12,
+    backgroundColor: cores.superficie,
+    overflow: 'hidden',
+  },
+  suggestionItem: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: cores.bordaSuave,
+  },
+  suggestionTitle: { color: cores.texto, fontSize: 14, fontWeight: '800' },
+  suggestionSub: { color: cores.textoSecundario, fontSize: 12, marginTop: 2 },
   textArea: { minHeight: 86, textAlignVertical: 'top' },
   typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   typeBox: { minWidth: 130, height: 54, borderRadius: 14, borderWidth: 1, borderColor: cores.borda, backgroundColor: cores.superficie, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10 },
@@ -512,6 +680,7 @@ const s = StyleSheet.create({
   },
   geoLabel: { color: cores.texto, fontSize: 13 },
   geoValue: { color: cores.texto, fontWeight: '700', fontSize: 13 },
+  geoSub: { color: cores.textoSecundario, fontSize: 12, marginTop: 4 },
   locationActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   locationBtn: {
     minHeight: 44,

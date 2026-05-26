@@ -11,7 +11,7 @@ const CHECKLIST_FIELDS = [
   'accessible_bathroom',
 ];
 
-function mapSupabaseError(error, fallback = 'Erro ao salvar avaliação.') {
+function mapSupabaseError(error, fallback = 'Erro ao salvar avaliacao.') {
   if (!error) return fallback;
   return error.message ?? fallback;
 }
@@ -19,7 +19,7 @@ function mapSupabaseError(error, fallback = 'Erro ao salvar avaliação.') {
 async function getUsuarioAtualId() {
   const { data, error } = await supabase.auth.getUser();
   if (error) throw new Error(error.message);
-  if (!data.user?.id) throw new Error('Usuário não autenticado.');
+  if (!data.user?.id) throw new Error('Usuario nao autenticado.');
   return data.user.id;
 }
 
@@ -28,6 +28,28 @@ function montarChecklist(reviewId, checklist = {}) {
     (acc, campo) => ({ ...acc, [campo]: Boolean(checklist[campo]) }),
     { review_id: reviewId }
   );
+}
+
+async function buscarReviewPorUsuario(placeId, userId) {
+  const { data, error } = await supabase
+    .from('reviews')
+    .select('id, place_id, user_id, rating, comment, created_at, updated_at')
+    .eq('place_id', placeId)
+    .eq('user_id', userId)
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(mapSupabaseError(error));
+  return data;
+}
+
+async function sincronizarChecklist(reviewId, checklist) {
+  const { error } = await supabase
+    .from('accessibility_checklist')
+    .upsert(montarChecklist(reviewId, checklist), { onConflict: 'review_id' });
+
+  if (error) throw new Error(mapSupabaseError(error));
 }
 
 export async function criarAvaliacao(placeId, payload) {
@@ -49,35 +71,32 @@ export async function criarAvaliacao(placeId, payload) {
     comment: payload.comment || null,
   };
 
-  const query = existente?.id
-    ? supabase
-        .from('reviews')
-        .update(reviewPayload)
-        .eq('id', existente.id)
-        .select()
-        .single()
-    : supabase
-        .from('reviews')
-        .insert(reviewPayload)
-        .select()
-        .single();
+  if (existente?.id) {
+    const { error } = await supabase
+      .from('reviews')
+      .update(reviewPayload)
+      .eq('id', existente.id);
 
-  const { data: review, error: reviewError } = await query;
-  if (reviewError) throw new Error(mapSupabaseError(reviewError));
+    if (error) throw new Error(mapSupabaseError(error));
+  } else {
+    const { error } = await supabase
+      .from('reviews')
+      .insert(reviewPayload);
 
-  const { data: checklist, error: checklistError } = await supabase
-    .from('accessibility_checklist')
-    .upsert(montarChecklist(review.id, payload.checklist), { onConflict: 'review_id' })
-    .select()
-    .single();
+    if (error) throw new Error(mapSupabaseError(error));
+  }
 
-  if (checklistError) throw new Error(mapSupabaseError(checklistError));
+  const review = await buscarReviewPorUsuario(placeId, userId);
+  if (!review?.id) {
+    throw new Error('Nao foi possivel salvar a avaliacao.');
+  }
 
+  await sincronizarChecklist(review.id, payload.checklist);
   const place = await carregarLocal(placeId);
 
   return {
     ...review,
-    checklist,
+    checklist: montarChecklist(review.id, payload.checklist),
     place,
   };
 }
@@ -106,6 +125,6 @@ export async function listarAvaliacoes(placeId) {
     .eq('place_id', placeId)
     .order('created_at', { ascending: false });
 
-  if (error) throw new Error(mapSupabaseError(error, 'Erro ao carregar avaliações.'));
+  if (error) throw new Error(mapSupabaseError(error, 'Erro ao carregar avaliacoes.'));
   return data ?? [];
 }

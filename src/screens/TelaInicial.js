@@ -11,7 +11,7 @@ import { normalizarLocal } from '../services/placesService';
 const FILTROS = [
   { id: 'todos', label: 'Todos' },
   { id: 'rampas', label: 'Rampas' },
-  { id: 'calcadas', label: 'Calçadas' },
+  { id: 'calcadas', label: 'Calcadas' },
   { id: '4estrelas', label: '4+ estrelas' },
 ];
 
@@ -34,9 +34,13 @@ function corDoNivel(nivel) {
   return cores.critico;
 }
 
+function usarPinoVermelho(local) {
+  return Number(local.review_count ?? 0) === 0 || Number(local.nota ?? 0) <= 0;
+}
+
 function temCriterio(local, criterio) {
   if (Number(local.checklist_counts?.[criterio] ?? 0) > 0) return true;
-  const label = criterio === 'ramp' ? 'Rampa' : 'Calçada';
+  const label = criterio === 'ramp' ? 'Rampa' : 'Calcada';
   return local.criterios?.includes(label);
 }
 
@@ -101,9 +105,9 @@ function TelaInicial({ navigation, route }) {
       local.nome,
       [
         `Tipo: ${local.tipo}`,
-        `Região: ${local.bairro}`,
-        `Endereço: ${local.endereco}`,
-        `Nota média: ${local.nota.toFixed(1)} (${local.review_count} avaliações)`,
+        `Regiao: ${local.bairro}`,
+        `Endereco: ${local.endereco}`,
+        `Nota media: ${local.nota.toFixed(1)} (${local.review_count} avaliacoes)`,
       ].join('\n')
     );
   };
@@ -121,18 +125,21 @@ function TelaInicial({ navigation, route }) {
               key={String(p.id)}
               coordinate={{ latitude: p.latitude, longitude: p.longitude }}
               title={p.nome}
-              description={`Nota média: ${p.nota.toFixed(1)}`}
+              description={`Nota media: ${p.nota.toFixed(1)}`}
+              pinColor={usarPinoVermelho(p) ? cores.critico : undefined}
               onPress={() => {
                 setLocalSelecionado(p);
                 centralizarLocal(p);
               }}>
-              <View style={[s.marker, { backgroundColor: corDoNivel(p.nivel) }]}>
-                <MaterialCommunityIcons
-                  name={p.nivel === 'critico' ? 'alert' : p.nivel === 'intermediario' ? 'map-marker-radius' : 'check'}
-                  size={14}
-                  color={cores.branco}
-                />
-              </View>
+              {!usarPinoVermelho(p) ? (
+                <View style={[s.marker, { backgroundColor: corDoNivel(p.nivel) }]}>
+                  <MaterialCommunityIcons
+                    name={p.nivel === 'critico' ? 'alert' : p.nivel === 'intermediario' ? 'map-marker-radius' : 'check'}
+                    size={14}
+                    color={cores.branco}
+                  />
+                </View>
+              ) : null}
             </Marker>
           ))}
         </MapView>
@@ -171,15 +178,15 @@ function TelaInicial({ navigation, route }) {
       <View style={s.legenda}>
         <View style={s.legendaItem}>
           <View style={[s.legendaBolinha, { backgroundColor: cores.sucesso }]} />
-          <Text style={s.legendaTexto}>Acessível</Text>
+          <Text style={s.legendaTexto}>Acessivel</Text>
         </View>
         <View style={s.legendaItem}>
           <View style={[s.legendaBolinha, { backgroundColor: cores.intermediario }]} />
-          <Text style={s.legendaTexto}>Intermediário</Text>
+          <Text style={s.legendaTexto}>Intermediario</Text>
         </View>
         <View style={s.legendaItem}>
           <View style={[s.legendaBolinha, { backgroundColor: cores.critico }]} />
-          <Text style={s.legendaTexto}>Crítico</Text>
+          <Text style={s.legendaTexto}>Critico</Text>
         </View>
       </View>
     </View>
