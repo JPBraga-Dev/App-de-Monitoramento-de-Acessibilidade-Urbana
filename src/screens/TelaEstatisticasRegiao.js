@@ -106,7 +106,9 @@ function TelaEstatisticasRegiao({ navigation }) {
     }, [carregarEstatisticas, carregarLocais])
   );
 
-  const stats = statsApi ?? calcularFallback(locais);
+  const fallback = useMemo(() => calcularFallback(locais), [locais]);
+  const apiTemDados = Number(statsApi?.total_places ?? 0) > 0 || Number(statsApi?.total_reviews ?? 0) > 0;
+  const stats = apiTemDados ? statsApi : fallback;
   const medias = stats.by_region ?? [];
   const criterios = useMemo(() => {
     return Object.entries(stats.criteria_counts ?? {})
