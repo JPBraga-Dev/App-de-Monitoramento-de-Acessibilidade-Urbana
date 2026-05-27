@@ -38,10 +38,10 @@ function Barra({ label, value, places, reviews }) {
 function Coluna({ label, value, max }) {
   const altura = Math.max(8, Math.round((value / Math.max(max, 1)) * 120));
   return (
-    <View style={{ alignItems: 'center', width: 62 }}>
+    <View style={s.colunaWrap}>
       <View style={[s.coluna, { height: altura }]} />
       <Text style={s.colunaValor}>{value}</Text>
-      <Text style={s.colunaLabel}>{label}</Text>
+      <Text style={s.colunaLabel} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
     </View>
   );
 }
@@ -196,10 +196,11 @@ const s = StyleSheet.create({
   rowValue: { color: cores.textoSecundario, fontWeight: '700' },
   trilha: { marginTop: 6, backgroundColor: cores.bordaSuave, borderRadius: 999, height: 10, overflow: 'hidden' },
   progresso: { height: 10, borderRadius: 999 },
-  grafico: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 170, paddingTop: 12, flexWrap: 'wrap', rowGap: 12 },
-  coluna: { width: 26, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: cores.primaria },
+  grafico: { flexDirection: 'row', alignItems: 'flex-end', minHeight: 170, paddingTop: 12, gap: 4 },
+  colunaWrap: { flex: 1, alignItems: 'center', minWidth: 0 },
+  coluna: { width: '70%', maxWidth: 24, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: cores.primaria },
   colunaValor: { color: cores.texto, marginTop: 4, fontSize: 12, fontWeight: '700' },
-  colunaLabel: { color: cores.textoSecundario, marginTop: 2, fontSize: 10, textAlign: 'center' },
+  colunaLabel: { color: cores.textoSecundario, marginTop: 2, fontSize: 10, textAlign: 'center', width: '100%' },
   emptyText: { color: cores.textoSecundario, lineHeight: 20 },
 });
 
