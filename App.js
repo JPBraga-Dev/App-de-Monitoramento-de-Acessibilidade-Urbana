@@ -1,6 +1,6 @@
 import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -47,6 +47,7 @@ const iconesAbas = {
 };
 
 function TabsApp() {
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -58,9 +59,9 @@ function TabsApp() {
           backgroundColor: cores.superficie,
           borderTopColor: cores.borda,
           borderTopWidth: 1,
-          height: 78,
-          paddingTop: 8,
-          paddingBottom: 10,
+          height: 60 + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
           elevation: 14,
           shadowColor: '#000000',
           shadowOffset: { width: 0, height: -3 },
@@ -68,15 +69,16 @@ function TabsApp() {
           shadowRadius: 10,
         },
         tabBarItemStyle: {
-          borderRadius: 14,
-          marginHorizontal: 2,
-          marginVertical: 6,
+          borderRadius: 12,
+          marginHorizontal: 1,
+          marginVertical: 4,
+          paddingHorizontal: 0,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginBottom: 2 },
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '700', marginBottom: 2 },
         tabBarIcon: ({ color, focused }) => (
           <MaterialCommunityIcons
             name={iconesAbas[route.name] ?? 'circle-outline'}
-            size={focused ? 23 : 21}
+            size={focused ? 22 : 20}
             color={color}
           />
         ),
