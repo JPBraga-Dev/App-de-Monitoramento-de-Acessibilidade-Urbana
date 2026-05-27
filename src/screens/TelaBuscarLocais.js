@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  SafeAreaView,
   View,
   Text,
   TextInput,
@@ -10,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 import { cores } from '../theme/styles';
@@ -47,6 +47,7 @@ function Chip({ label, active, onPress }) {
 }
 
 function TelaBuscarLocais({ navigation }) {
+  const insets = useSafeAreaInsets();
   const { locais, carregando, erro, carregarLocais, buscarLocais } = usePlaces();
   const [resultados, setResultados] = useState([]);
   const [localMapa, setLocalMapa] = useState(null);
@@ -121,15 +122,15 @@ function TelaBuscarLocais({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={s.screen}>
-      <View style={s.header}>
+    <View style={s.screen}>
+      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={20} color={cores.branco} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Buscar Locais</Text>
       </View>
 
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
         <View style={s.searchWrap}>
           <Ionicons name="search-outline" size={18} color={cores.primaria} style={{ marginRight: 6 }} />
           <TextInput
@@ -230,13 +231,13 @@ function TelaBuscarLocais({ navigation }) {
           </View>
         ))}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: cores.fundo },
-  header: { height: 84, backgroundColor: cores.primariaEscura, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
+  header: { backgroundColor: cores.primariaEscura, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
   headerTitle: { color: cores.branco, fontSize: 16, fontWeight: '700' },
   content: { padding: 16, paddingBottom: 24 },
   searchWrap: {

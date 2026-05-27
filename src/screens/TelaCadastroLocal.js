@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
   View,
   Text,
   TextInput,
@@ -11,6 +10,7 @@ import {
   Alert,
   Modal,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
@@ -155,6 +155,7 @@ function pontuarSugestaoEndereco(item, textoBusca) {
 }
 
 function TelaCadastroLocal({ navigation }) {
+  const insets = useSafeAreaInsets();
   const { criarLocal } = usePlaces();
   const [tipo, setTipo] = useState('Estabelecimento');
   const [nome, setNome] = useState('');
@@ -471,14 +472,14 @@ function TelaCadastroLocal({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={s.screen}>
-      <View style={s.header}>
+    <View style={s.screen}>
+      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={20} color={cores.branco} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Registrar Local</Text>
       </View>
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
         <Text style={s.block}>Endereco ou nome do lugar</Text>
         <View style={s.autocompleteWrap}>
           <TextInput
@@ -622,13 +623,13 @@ function TelaCadastroLocal({ navigation }) {
           </View>
         </SafeAreaView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: cores.fundo },
-  header: { height: 84, backgroundColor: cores.primariaEscura, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
+  header: { backgroundColor: cores.primariaEscura, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
   headerTitle: { color: cores.branco, fontSize: 16, fontWeight: '700' },
   content: { padding: 16, paddingBottom: 24 },
   block: { marginTop: 16, color: cores.texto, fontSize: 18, fontWeight: '700' },

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
   View,
   Text,
   TextInput,
@@ -9,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { cores } from '../theme/styles';
 import { usePlaces } from '../contexts/PlacesContext';
@@ -46,6 +46,7 @@ function Linha({ id, label, checks, setChecks }) {
 }
 
 function TelaAvaliar({ navigation, route }) {
+  const insets = useSafeAreaInsets();
   const { locais, carregando: carregandoLocais, carregarLocais, criarAvaliacao } = usePlaces();
   const localParam = useMemo(() => normalizarLocal(route?.params?.local), [route?.params?.local]);
   const localIdParam = route?.params?.localId ?? localParam?.id;
@@ -104,15 +105,15 @@ function TelaAvaliar({ navigation, route }) {
   };
 
   return (
-    <SafeAreaView style={s.screen}>
-      <View style={s.header}>
+    <View style={s.screen}>
+      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={20} color={cores.branco} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Avaliação de Acessibilidade</Text>
       </View>
 
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
         <Text style={s.block}>Selecionar local</Text>
         {carregandoLocais && !locaisDisponiveis.length ? <ActivityIndicator color={cores.primaria} style={{ marginTop: 12 }} /> : null}
 
@@ -190,13 +191,13 @@ function TelaAvaliar({ navigation, route }) {
           </>
         ) : erro ? <Text style={s.erro}>{erro}</Text> : null}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: cores.fundo },
-  header: { height: 84, backgroundColor: cores.primariaEscura, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
+  header: { backgroundColor: cores.primariaEscura, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
   headerTitle: { color: cores.branco, fontSize: 16, fontWeight: '700' },
   content: { padding: 16, paddingBottom: 24 },
   placeTitle: { fontSize: 17, fontWeight: '700', color: cores.texto, marginTop: 14 },

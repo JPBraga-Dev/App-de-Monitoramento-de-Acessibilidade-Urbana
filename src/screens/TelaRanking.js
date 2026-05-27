@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { ActivityIndicator, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { cores } from '../theme/styles';
 import { usePlaces } from '../contexts/PlacesContext';
@@ -25,6 +26,7 @@ function Stars({ value }) {
 }
 
 function TelaRanking({ navigation, route }) {
+  const insets = useSafeAreaInsets();
   const { locais, carregando, erro, carregarLocais } = usePlaces();
   const [zona, setZona] = useState('Geral');
   const listaBaseParam = useMemo(
@@ -50,11 +52,11 @@ function TelaRanking({ navigation, route }) {
   }, [zona, origem]);
 
   return (
-    <SafeAreaView style={s.screen}>
-      <View style={s.header}>
+    <View style={s.screen}>
+      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
         <Text style={s.headerTitle}>Ranking de Acessibilidade</Text>
       </View>
-      <ScrollView contentContainerStyle={s.content}>
+      <ScrollView contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 24 }]}>
         <View style={s.row}>
           {zonas.map((z) => (
             <Chip key={z} label={z} active={zona === z} onPress={() => setZona(z)} />
@@ -87,13 +89,13 @@ function TelaRanking({ navigation, route }) {
           </View>
         ))}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: cores.fundo },
-  header: { height: 84, backgroundColor: cores.primariaEscura, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
+  header: { backgroundColor: cores.primariaEscura, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
   headerTitle: { color: cores.branco, fontSize: 16, fontWeight: '700' },
   content: { padding: 16, paddingBottom: 24 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 },
