@@ -16,6 +16,7 @@ import TelaAvaliar from './src/screens/TelaAvaliar';
 import TelaCadastroLocal from './src/screens/TelaCadastroLocal';
 import TelaRanking from './src/screens/TelaRanking';
 import TelaEstatisticasRegiao from './src/screens/TelaEstatisticasRegiao';
+import TelaDetalheLocal from './src/screens/TelaDetalheLocal';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import { PlacesProvider } from './src/contexts/PlacesContext';
 import { cores } from './src/theme/styles';
@@ -146,6 +147,7 @@ function Rotas() {
         <>
           <Stack.Screen name="App" component={TabsApp} />
           <Stack.Screen name="Estatisticas" component={TelaEstatisticasRegiao} />
+          <Stack.Screen name="DetalheLocal" component={TelaDetalheLocal} />
         </>
       ) : (
         <>

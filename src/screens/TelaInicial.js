@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
@@ -101,15 +101,7 @@ function TelaInicial({ navigation, route }) {
   }, [base, centralizarLocal, localParam, route?.params?.focusLocalId, route?.params?.refresh]);
 
   const mostrarDetalhes = (local) => {
-    Alert.alert(
-      local.nome,
-      [
-        `Tipo: ${local.tipo}`,
-        `Regiao: ${local.bairro}`,
-        `Endereco: ${local.endereco}`,
-        `Nota media: ${local.nota.toFixed(1)} (${local.review_count} avaliacoes)`,
-      ].join('\n')
-    );
+    navigation.navigate('DetalheLocal', { localId: local.id, local });
   };
 
   return (

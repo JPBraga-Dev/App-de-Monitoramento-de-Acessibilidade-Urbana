@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   View,
   Text,
   TextInput,
@@ -46,18 +45,25 @@ function Chip({ label, active, onPress }) {
   );
 }
 
-function TelaBuscarLocais({ navigation }) {
+function TelaBuscarLocais({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { locais, carregando, erro, carregarLocais, buscarLocais } = usePlaces();
   const [resultados, setResultados] = useState([]);
   const [localMapa, setLocalMapa] = useState(null);
   const [filtros, setFiltros] = useState({
-    busca: '',
+    busca: route?.params?.busca ?? '',
     tipo: 'Todos',
     bairro: 'Todos',
     nota: '',
     criterio: '',
   });
+
+  useEffect(() => {
+    const buscaParam = route?.params?.busca;
+    if (typeof buscaParam === 'string') {
+      setFiltros((p) => ({ ...p, busca: buscaParam }));
+    }
+  }, [route?.params?.busca]);
 
   useEffect(() => {
     if (!locais.length) {
@@ -109,16 +115,7 @@ function TelaBuscarLocais({ navigation }) {
   }, [locais]);
 
   const mostrarDetalhes = (local) => {
-    Alert.alert(
-      local.nome,
-      [
-        `Tipo: ${local.tipo}`,
-        `Região: ${local.bairro}`,
-        `Endereço: ${local.endereco}`,
-        `Nota média: ${local.nota.toFixed(1)} (${local.review_count} avaliações)`,
-        local.criterios?.length ? `Critérios: ${local.criterios.join(', ')}` : 'Sem critérios avaliados ainda.',
-      ].join('\n')
-    );
+    navigation.navigate('DetalheLocal', { localId: local.id, local });
   };
 
   return (

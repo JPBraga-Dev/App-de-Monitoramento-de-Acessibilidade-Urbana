@@ -25,6 +25,23 @@ function Stars({ value }) {
   );
 }
 
+const MEDALHAS = {
+  0: { cor: '#F1B500', label: '1°', icone: 'trophy' },
+  1: { cor: '#C5C9D0', label: '2°', icone: 'medal' },
+  2: { cor: '#CD7F32', label: '3°', icone: 'medal' },
+};
+
+function Medalha({ posicao }) {
+  const m = MEDALHAS[posicao];
+  if (!m) return <Text style={s.rankPos}>#{posicao + 1}</Text>;
+  return (
+    <View style={[s.medalhaWrap, { backgroundColor: m.cor }]}>
+      <Ionicons name={m.icone} size={18} color={cores.branco} />
+      <Text style={s.medalhaLabel}>{m.label}</Text>
+    </View>
+  );
+}
+
 function TelaRanking({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { locais, carregando, erro, carregarLocais } = usePlaces();
@@ -51,6 +68,14 @@ function TelaRanking({ navigation, route }) {
     return [...arr].sort((a, b) => Number(b.nota ?? 0) - Number(a.nota ?? 0));
   }, [zona, origem]);
 
+  const totaisGerais = useMemo(() => {
+    const totalLocais = origem.length;
+    const totalAvaliacoes = origem.reduce((acc, l) => acc + Number(l.review_count ?? 0), 0);
+    const somaNotas = origem.reduce((acc, l) => acc + Number(l.nota ?? 0), 0);
+    const mediaGeral = totalLocais ? somaNotas / totalLocais : 0;
+    return { totalLocais, totalAvaliacoes, mediaGeral };
+  }, [origem]);
+
   return (
     <View style={s.screen}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
@@ -68,8 +93,12 @@ function TelaRanking({ navigation, route }) {
         {!carregando && !lista.length ? <Text style={s.emptyText}>Nenhum local nessa região.</Text> : null}
 
         {lista.map((r, idx) => (
-          <View key={r.id} style={[s.rankCard, idx === 0 && s.rankCardDestaque]}>
-            <Text style={s.rankPos}>#{idx + 1}</Text>
+          <TouchableOpacity
+            key={r.id}
+            activeOpacity={0.88}
+            onPress={() => navigation.navigate('DetalheLocal', { localId: r.id, local: r })}
+            style={[s.rankCard, idx < 3 && s.rankCardDestaque]}>
+            <Medalha posicao={idx} />
             <View style={{ flex: 1 }}>
               <Text style={s.rankName}>{r.nome}</Text>
               <Text style={s.rankType}>{r.tipo} - {r.bairro}</Text>
@@ -86,8 +115,25 @@ function TelaRanking({ navigation, route }) {
               <Text style={{ color: cores.textoSecundario, fontSize: 12 }}>/5.0</Text>
               <Text style={s.reviewCount}>{r.review_count} aval.</Text>
             </View>
-          </View>
+          </TouchableOpacity>
         ))}
+
+        {lista.length ? (
+          <View style={s.rodapeStats}>
+            <View style={s.rodapeBox}>
+              <Text style={s.rodapeValor}>{totaisGerais.totalLocais}</Text>
+              <Text style={s.rodapeLabel}>locais</Text>
+            </View>
+            <View style={s.rodapeBox}>
+              <Text style={s.rodapeValor}>{totaisGerais.totalAvaliacoes}</Text>
+              <Text style={s.rodapeLabel}>avaliações</Text>
+            </View>
+            <View style={s.rodapeBox}>
+              <Text style={s.rodapeValor}>{totaisGerais.mediaGeral.toFixed(1)}</Text>
+              <Text style={s.rodapeLabel}>nota média</Text>
+            </View>
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -117,7 +163,28 @@ const s = StyleSheet.create({
     gap: 10,
   },
   rankCardDestaque: { backgroundColor: cores.superficieElevada, borderColor: cores.primaria },
-  rankPos: { color: cores.texto, fontWeight: '700', fontSize: 15, width: 32, marginTop: 2 },
+  rankPos: { color: cores.texto, fontWeight: '700', fontSize: 15, width: 36, marginTop: 2, textAlign: 'center' },
+  medalhaWrap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  medalhaLabel: { color: cores.branco, fontSize: 9, fontWeight: '800', marginTop: -2 },
+  rodapeStats: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: cores.bordaSuave,
+  },
+  rodapeBox: {
+    flex: 1,
+    backgroundColor: cores.superficie,
+    borderWidth: 1,
+    borderColor: cores.bordaSuave,
+    borderRadius: 12,
+    padding: 12,
+    alignItems: 'center',
+  },
+  rodapeValor: { color: cores.primaria, fontWeight: '800', fontSize: 20 },
+  rodapeLabel: { color: cores.textoSecundario, fontSize: 11, marginTop: 2 },
   rankName: { color: cores.texto, fontWeight: '700', fontSize: 16 },
   rankType: { color: cores.textoSecundario, fontSize: 12, marginTop: 1 },
   rankRatingLabel: { color: cores.primaria, fontSize: 12, fontWeight: '700', marginTop: 6 },
