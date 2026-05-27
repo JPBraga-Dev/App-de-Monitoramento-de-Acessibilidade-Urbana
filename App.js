@@ -1,5 +1,6 @@
 import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as Linking from 'expo-linking';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -17,12 +18,31 @@ import TelaCadastroLocal from './src/screens/TelaCadastroLocal';
 import TelaRanking from './src/screens/TelaRanking';
 import TelaEstatisticasRegiao from './src/screens/TelaEstatisticasRegiao';
 import TelaDetalheLocal from './src/screens/TelaDetalheLocal';
+import TelaRedefinirSenha from './src/screens/TelaRedefinirSenha';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import { PlacesProvider } from './src/contexts/PlacesContext';
 import { cores } from './src/theme/styles';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+
+const linking = {
+  prefixes: [
+    Linking.createURL('/'),
+    'acessibilidadeurbana://',
+    'exp+acessibilidadeurbana://',
+  ],
+  config: {
+    screens: {
+      Login: 'login',
+      CriarConta: 'criar-conta',
+      RecuperarSenha: 'recuperar-senha',
+      RedefinirSenha: 'redefinir-senha',
+      DetalheLocal: 'local/:localId',
+      Estatisticas: 'estatisticas',
+    },
+  },
+};
 
 const temaNavegacao = {
   ...DarkTheme,
@@ -148,12 +168,14 @@ function Rotas() {
           <Stack.Screen name="App" component={TabsApp} />
           <Stack.Screen name="Estatisticas" component={TelaEstatisticasRegiao} />
           <Stack.Screen name="DetalheLocal" component={TelaDetalheLocal} />
+          <Stack.Screen name="RedefinirSenha" component={TelaRedefinirSenha} />
         </>
       ) : (
         <>
           <Stack.Screen name="Login" component={TelaLogin} />
           <Stack.Screen name="CriarConta" component={TelaCriarConta} />
           <Stack.Screen name="RecuperarSenha" component={TelaRecuperarSenha} />
+          <Stack.Screen name="RedefinirSenha" component={TelaRedefinirSenha} />
         </>
       )}
     </Stack.Navigator>
@@ -165,7 +187,7 @@ export default function App() {
     <SafeAreaProvider>
       <AuthProvider>
         <PlacesProvider>
-          <NavigationContainer theme={temaNavegacao}>
+          <NavigationContainer theme={temaNavegacao} linking={linking}>
             <StatusBar style="light" backgroundColor={cores.primariaEscura} />
             <Rotas />
           </NavigationContainer>

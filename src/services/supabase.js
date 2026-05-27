@@ -40,6 +40,7 @@ export const supabase = supabaseConfigured
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,
+        flowType: 'pkce',
       },
     })
   : supabaseFallback;

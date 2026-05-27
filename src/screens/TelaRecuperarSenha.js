@@ -18,7 +18,7 @@ function TelaRecuperarSenha({ navigation }) {
     setCarregando(true);
     const { error } = await supabase.auth.resetPasswordForEmail(
       email.trim().toLowerCase(),
-      { redirectTo: Linking.createURL('login') }
+      { redirectTo: Linking.createURL('redefinir-senha') }
     );
     setCarregando(false);
 
