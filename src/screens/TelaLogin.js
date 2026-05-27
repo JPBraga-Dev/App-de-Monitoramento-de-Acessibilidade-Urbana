@@ -88,6 +88,14 @@ function TelaLogin({ navigation }) {
           <Text style={styles.rodape_link}>Cadastre-se</Text>
         </TouchableOpacity>
       </View>
+
+      <TouchableOpacity
+        onPress={() => navigation.navigate('RedefinirSenha', { preview: true })}
+        style={{ marginTop: 18, alignSelf: 'center' }}>
+        <Text style={{ color: cores.textoSecundario, fontSize: 12 }}>
+          Ver tela de redefinição (demo)
+        </Text>
+      </TouchableOpacity>
     </View>
   );
 }

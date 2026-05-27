@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 function TelaRedefinirSenha({ navigation, route }) {
   const { sair } = useAuth();
   const code = route?.params?.code;
+  const preview = Boolean(route?.params?.preview);
   const [senha, setSenha] = useState('');
   const [confirmar, setConfirmar] = useState('');
   const [carregando, setCarregando] = useState(false);
@@ -44,6 +45,13 @@ function TelaRedefinirSenha({ navigation, route }) {
       Alert.alert('Atenção', 'As senhas não coincidem.');
       return;
     }
+    if (preview) {
+      Alert.alert(
+        'Modo demonstração',
+        'Em produção, o link recebido por e-mail abriria esta tela com um token válido e a senha seria atualizada via Supabase.'
+      );
+      return;
+    }
     setCarregando(true);
     try {
       const { error } = await supabase.auth.updateUser({ password: senha });
@@ -57,7 +65,7 @@ function TelaRedefinirSenha({ navigation, route }) {
     }
   };
 
-  const semCodigo = !code;
+  const semCodigo = !code && !preview;
   const erroFatal = semCodigo || erroCodigo;
 
   return (
