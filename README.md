@@ -22,8 +22,6 @@ App de acessibilidade urbana feito em React Native + Expo. A ideia é deixar qua
 
 ### Stack
 
-Nada exótico:
-
 - Expo SDK 54, React Native 0.81, React 19
 - React Navigation (Native Stack + Bottom Tabs) com `linking` pra deep link
 - Supabase JS v2 (Auth com `flowType: 'pkce'` + PostgREST)
@@ -132,8 +130,6 @@ Mobile app to map and rate the accessibility of public spaces in Fortaleza, Braz
 - **Stats by region** — bar chart of average rating per neighborhood and a column chart of most reviewed criteria.
 
 ### Stack
-
-Nothing fancy:
 
 - Expo SDK 54, React Native 0.81, React 19
 - React Navigation (Native Stack + Bottom Tabs) with `linking` for deep links
